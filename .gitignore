@@ -1,28 +1,4 @@
-<<<<<<< HEAD
 node_modules/
 dist/
 .DS_Store
 .env
-=======
-node_modules
-dist
-dist-ssr
-*.local
-
-# Editor
-.vscode/*
-!.vscode/extensions.json
-.idea
-
-# Logs
-npm-debug.log*
-pnpm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# OS
-.DS_Store
-
-# TypeScript incremental build info
-*.tsbuildinfo
->>>>>>> origin/main
