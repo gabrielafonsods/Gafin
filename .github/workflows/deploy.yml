@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 name: Deploy Gafin (GitHub Pages)
+=======
+name: Deploy Gafin no GitHub Pages
+>>>>>>> origin/main
 
 on:
   push:
@@ -10,6 +14,7 @@ permissions:
   pages: write
   id-token: write
 
+<<<<<<< HEAD
 # Um deploy por vez; se chegar outro push, espera o atual terminar.
 concurrency:
   group: pages
@@ -21,11 +26,21 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+=======
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+>>>>>>> origin/main
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
+<<<<<<< HEAD
           node-version: 22
 
       # Gera dist/ e carimba o sw.js com a lista de arquivos + hashes
@@ -33,10 +48,27 @@ jobs:
         run: node scripts/build.mjs
 
       - uses: actions/configure-pages@v5
+=======
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+>>>>>>> origin/main
 
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
+<<<<<<< HEAD
+=======
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+>>>>>>> origin/main
       - id: deployment
         uses: actions/deploy-pages@v4

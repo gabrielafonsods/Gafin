@@ -1,0 +1,459 @@
+/*
+  Tokens do Gafin.
+  Paleta: verde-cédula profundo como cor de marca (associação direta e não
+  genérica com dinheiro/controle), fundo quase-preto para reduzir fadiga
+  visual em uso noturno no celular, um único tom de alerta para saídas.
+*/
+:root {
+  --color-bg: #0b0f0d;
+  --color-surface: #131a17;
+  --color-surface-raised: #1a221e;
+  --color-border: #232d28;
+  --color-text: #eef2ef;
+  --color-text-muted: #9aa89f;
+  --color-brand: #0d945c;
+  --color-brand-strong: #12b876;
+  --color-income: #4ade80;
+  --color-expense: #f2707a;
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --nav-height: 64px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --status-bar-bg: var(--color-bg);
+
+  color-scheme: dark;
+}
+
+/* Tema claro: explícito (Aparência -> Claro) ou "Automático" seguindo o
+   sistema quando nenhum tema foi fixado. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]):not([data-theme="light"]) {
+    --color-bg: #f5f7f5;
+    --color-surface: #ffffff;
+    --color-surface-raised: #eef2ef;
+    --color-border: #dde3df;
+    --color-text: #10201a;
+    --color-text-muted: #5c6b63;
+    --color-income: #1a9d55;
+    --color-expense: #c8323d;
+    --color-brand-strong: #0b7a4b;
+    --status-bar-bg: #0b7a4b;
+
+    color-scheme: light;
+  }
+}
+
+:root[data-theme="light"] {
+  --color-bg: #f5f7f5;
+  --color-surface: #ffffff;
+  --color-surface-raised: #eef2ef;
+  --color-border: #dde3df;
+  --color-text: #10201a;
+  --color-text-muted: #5c6b63;
+  --color-income: #1a9d55;
+  --color-expense: #c8323d;
+  --color-brand-strong: #0b7a4b;
+  --status-bar-bg: #0b7a4b;
+
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family:
+    -apple-system,
+    BlinkMacSystemFont,
+    "Inter",
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* ---- Formulários e ações compartilhados (módulos Saldo e Investimentos) ---- */
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+
+.form-wide {
+  grid-column: span 2;
+}
+
+.form-input {
+  width: 100%;
+  min-width: 0;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.form-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.form-actions {
+  grid-column: span 2;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.form-error {
+  grid-column: span 2;
+  color: var(--color-expense);
+  font-size: 12px;
+}
+
+.btn-primary {
+  flex: 1;
+  background: var(--color-brand-strong);
+  color: var(--color-bg);
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  font-weight: 600;
+}
+
+.btn-secondary {
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text-muted);
+}
+
+.link-action {
+  background: transparent;
+  border: none;
+  padding: 2px 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.link-action--danger {
+  color: var(--color-expense);
+}
+
+.text-income {
+  color: var(--color-income);
+}
+
+.text-expense {
+  color: var(--color-expense);
+}
+
+/* ---- Cartões de Configurações ---- */
+.settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+
+.settings-card__title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.settings-card__hint {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.settings-card__message {
+  font-size: 12px;
+  color: var(--color-income);
+}
+
+.settings-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.settings-card__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.settings-card__file-input {
+  display: none;
+}
+
+.settings-card__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+}
+
+.settings-card__segmented {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.settings-card__segment {
+  flex: 1;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2);
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.settings-card__segment--active {
+  background: var(--color-brand-strong);
+  border-color: var(--color-brand-strong);
+  color: var(--color-bg);
+  font-weight: 600;
+}
+
+.settings-card__about-name {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-brand-strong);
+}
+
+/* No app instalado a barra de status do iPhone é transparente com texto
+   branco; esta faixa garante que o relógio continue legível no tema claro.
+   Fora do modo instalado --safe-top é 0 e a faixa não aparece. */
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--safe-top);
+  background: var(--status-bar-bg);
+  z-index: 1100;
+  pointer-events: none;
+}
+
+/* ---- Páginas, listas, números e chips (módulo Saldo) ---- */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.page-title {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.empty-note {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.stat-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.stat-card--wide {
+  grid-column: span 2;
+  background: linear-gradient(155deg, var(--color-surface-raised), var(--color-surface));
+}
+
+.stat-card__label {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.stat-card__value {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.stat-card__hint {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.list-row {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  text-align: left;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+}
+
+.list-row__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.list-row__title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.list-row__sub {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.list-row__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.list-row__amount {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.list-row__actions {
+  flex-basis: 100%;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+}
+
+.chip {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.chip--ok {
+  color: var(--color-income);
+  border-color: var(--color-income);
+}
+
+.chip--warn {
+  color: var(--color-expense);
+  border-color: var(--color-expense);
+}
+
+.progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-bg);
+  overflow: hidden;
+}
+
+.progress__fill {
+  height: 100%;
+  background: var(--color-brand-strong);
+  border-radius: 999px;
+}
+
+.progress__fill--danger {
+  background: var(--color-expense);
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
