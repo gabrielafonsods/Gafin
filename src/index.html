@@ -1,0 +1,894 @@
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Gafin</title>
+
+    <!-- PWA / iOS -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#7c3aed">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Gafin">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+    <link rel="icon" type="image/png" href="assets/icons/icon-192.png">
+
+    <!-- Fontes e ícones hospedados localmente (funcionam offline) -->
+    <link rel="stylesheet" href="css/fonts.css">
+    <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+
+    <!-- Estilos do app -->
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/layout.css">
+    <link rel="stylesheet" href="css/auth.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+    <link rel="stylesheet" href="css/pages/accounts.css">
+    <link rel="stylesheet" href="css/pages/budgets-goals.css">
+    <link rel="stylesheet" href="css/pages/reports.css">
+    <link rel="stylesheet" href="css/pages/tools.css">
+    <link rel="stylesheet" href="css/pages/profile.css">
+    <link rel="stylesheet" href="css/responsive.css">
+    <link rel="stylesheet" href="css/mascots.css">
+    <link rel="stylesheet" href="css/pwa.css">
+
+    <!-- Gráficos -->
+    <script src="vendor/chartjs/chart.umd.js"></script>
+</head>
+
+<body>
+
+    <!-- Toast Container para Notificações -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Tela de Carregamento -->
+    <div id="loader" class="loader-container">
+        <div class="loader"></div>
+    </div>
+
+    <!-- Container da Aplicação -->
+    <div id="app" class="app-container hidden">
+
+        <!-- Boas-vindas (primeiro acesso) -->
+        <div id="auth-container" class="welcome-container hidden">
+            <div class="welcome-card">
+                <img src="./assets/icons/icon-192.png" alt="Gafin">
+                <h1>Gafin</h1>
+                <p>Suas finanças, só no seu aparelho. Como podemos te chamar?</p>
+                <form id="welcome-form">
+                    <input type="text" id="welcome-name" placeholder="Seu nome" maxlength="60" autocomplete="given-name" required>
+                    <button type="submit">Começar</button>
+                </form>
+                <p class="welcome-restore">Já tem um backup? <a id="welcome-restore-link">Restaurar</a></p>
+                <input type="file" id="welcome-restore-input" accept="application/json,.json" class="hidden">
+                <p id="welcome-error" class="welcome-error"></p>
+            </div>
+        </div>
+
+        <!-- Conteúdo Principal (Pós-login) -->
+        <div id="main-content" class="main-content hidden">
+            <!-- Menu Lateral -->
+            <div id="sidebar-overlay" class="sidebar-overlay hidden"></div>
+            <nav class="sidebar">
+                <div class="sidebar-header">
+                    <h2 class="sidebar-title">Gafin</h2>
+                </div>
+                <ul class="sidebar-menu">
+                    <li><a href="#" class="nav-link active" data-page="dashboard"><i class="fas fa-chart-pie"></i>
+                            Dashboard</a></li>
+                    <li><a href="#" class="nav-link" data-page="transactions"><i class="fas fa-exchange-alt"></i>
+                            Transações</a></li>
+                    <li><a href="#" class="nav-link" data-page="accounts"><i class="fas fa-wallet"></i> Contas</a></li>
+                    <li><a href="#" class="nav-link" data-page="cards"><i class="fas fa-credit-card"></i> Cartões</a>
+                    </li>
+                    <li><a href="#" class="nav-link" data-page="budgets"><i class="fas fa-bullseye"></i> Orçamentos</a>
+                    </li>
+                    <li><a href="#" class="nav-link" data-page="goals"><i class="fas fa-flag-checkered"></i>
+                            Objetivos</a></li>
+                    <li><a href="#" class="nav-link" data-page="reports"><i class="fas fa-chart-bar"></i> Relatórios</a>
+                    </li>
+                    <li><a href="#" class="nav-link" data-page="tools"><i class="fas fa-tools"></i> Ferramentas</a></li>
+                    <li><a href="#" class="nav-link" data-page="profile"><i class="fas fa-user-cog"></i> Perfil</a></li>
+                    <li><a href="#" class="nav-link" data-page="payables"><i class="fas fa-calendar-alt"></i> Contas a
+                            Pagar</a></li>
+                </ul>
+                <div class="sidebar-footer">
+                    <div id="user-info" class="user-info">
+                        <div class="user-photo">
+                            <img id="sidebar-user-photo"
+                                src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%23e2e8f0'/><text x='50' y='55' text-anchor='middle' font-size='30' fill='%2394a3b8'>👤</text></svg>"
+                                alt="Foto do Usuário">
+                        </div>
+                        <span id="user-name-display"></span>
+                    </div>
+                </div>
+            </nav>
+
+            <!-- Área de Conteúdo da Página -->
+            <main class="page-content">
+                <button id="menu-toggle-btn" class="menu-toggle-btn"><i class="fas fa-bars"></i></button>
+                <button id="quick-add-transaction-btn" class="fab">
+                    <i class="fas fa-plus"></i>
+                </button>
+
+                <!-- Header Mobile-Friendly -->
+                <header class="app-header">
+                    <div class="header-left">
+                        <img src="./assets/logo.png" alt="Gafin" class="header-logo">
+                        <span id="current-page-title">Dashboard</span>
+                    </div>
+                    <div class="header-right">
+                        <button class="header-btn" id="notifications-btn" title="Notificações">
+                            <i class="fas fa-bell"></i>
+                            <span class="notification-badge hidden">0</span>
+                        </button>
+                    </div>
+                </header>
+
+                <!-- Seção do Dashboard -->
+                <section id="dashboard-page" class="page active">
+                    <!-- Cards de Resumo -->
+                    <div class="summary-cards">
+                        <div class="card">
+                            <div class="card-icon"><i class="fas fa-balance-scale"></i></div>
+                            <div class="card-content">
+                                <h3>Saldo Total</h3>
+                                <p id="total-balance">R$ 0,00</p>
+                            </div>
+                        </div>
+                        <div class="card">
+                            <div class="card-icon income"><i class="fas fa-arrow-up"></i></div>
+                            <div class="card-content">
+                                <h3>Receitas do Mês</h3>
+                                <p id="monthly-income">R$ 0,00</p>
+                            </div>
+                        </div>
+                        <div class="card">
+                            <div class="card-icon expense"><i class="fas fa-arrow-down"></i></div>
+                            <div class="card-content">
+                                <h3>Despesas do Mês</h3>
+                                <p id="monthly-expenses">R$ 0,00</p>
+                            </div>
+                        </div>
+                        <div class="card">
+                            <div class="card-icon savings"><i class="fas fa-piggy-bank"></i></div>
+                            <div class="card-content">
+                                <h3>Economia do Mês</h3>
+                                <p id="monthly-savings">R$ 0,00</p>
+                            </div>
+                        </div>
+                        <div class="card" id="payables-alert-card">
+                            <div class="card-icon" style="background: var(--warning-color, #f59e0b);"><i
+                                    class="fas fa-exclamation-circle"></i></div>
+                            <div class="card-content">
+                                <h3>Próximos Vencimentos</h3>
+                                <ul id="payables-alert-list" class="payables-alert-list"></ul>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Gráficos e Listas -->
+                    <div class="dashboard-grid">
+                        <div class="chart-container card-large">
+                            <h3>Receitas vs. Despesas (Últimos 6 Meses)</h3>
+                            <!-- A div abaixo é a nova adição crucial -->
+                            <div id="main-chart-container">
+                                <canvas id="main-chart"></canvas>
+                            </div>
+                        </div>
+                        <div class="list-container">
+                            <h3>Últimas Transações</h3>
+                            <ul id="recent-transactions-list">
+                                <!-- Transações serão inseridas via JS -->
+                            </ul>
+                        </div>
+                        <div class="list-container">
+                            <h3>Faturas Próximas</h3>
+                            <ul id="upcoming-invoices-list">
+                                <!-- Faturas serão inseridas via JS -->
+                            </ul>
+                        </div>
+                        <div class="list-container">
+                            <h3>Orçamentos do Mês</h3>
+                            <div id="budgets-overview-list">
+                                <!-- Orçamentos serão inseridos via JS -->
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Seção de Transações -->
+                <section id="transactions-page" class="page hidden">
+                    <h2>Extrato de Transações</h2>
+                    <div class="actions-bar">
+                        <button id="add-transaction-btn" class="btn-primary"><i class="fas fa-plus"></i> Nova
+                            Transação</button>
+                        <div class="export-buttons">
+                            <button id="export-excel-btn" class="btn-secondary"><i class="fas fa-file-excel"></i>
+                                Exportar para Excel (.xlsx)</button>
+                            <button id="export-pdf-btn" class="btn-secondary"><i class="fas fa-file-pdf"></i> Exportar
+                                para PDF</button>
+                        </div>
+                    </div>
+                    <div class="table-container">
+                        <table id="transactions-table">
+                            <thead>
+                                <tr>
+                                    <th>Data</th>
+                                    <th>Descrição</th>
+                                    <th>Categoria</th>
+                                    <th>Conta</th>
+                                    <th>Valor</th>
+                                    <th>Status</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Linhas da tabela serão inseridas via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Seção de Contas -->
+                <section id="accounts-page" class="page hidden">
+                    <h2>Gestão de Contas</h2>
+                    <div class="actions-bar">
+                        <button id="add-account-btn" class="btn-primary"><i class="fas fa-plus"></i> Nova Conta</button>
+                    </div>
+                    <div id="accounts-list" class="accounts-grid">
+                        <!-- Cards de conta serão inseridos aqui via JS -->
+                    </div>
+                </section>
+
+                <!-- Seção de Cartões de Crédito -->
+                <section id="cards-page" class="page hidden">
+                    <h2>Controle de Cartões de Crédito</h2>
+                    <div class="actions-bar">
+                        <p>Gerencie as faturas dos seus cartões de crédito.</p>
+                    </div>
+                    <div id="credit-cards-list" class="credit-cards-grid">
+                        <!-- Faturas dos cartões serão inseridas aqui via JS -->
+                    </div>
+                </section>
+
+                <!-- Seção de Orçamentos -->
+                <section id="budgets-page" class="page hidden">
+                    <h2>Orçamentos Mensais</h2>
+                    <div class="actions-bar">
+                        <button id="add-budget-btn" class="btn-primary"><i class="fas fa-plus"></i> Novo
+                            Orçamento</button>
+                    </div>
+                    <div id="budgets-list" class="budgets-grid">
+                        <!-- Cards de orçamento serão inseridos aqui via JS -->
+                    </div>
+                </section>
+
+                <!-- Seção de Objetivos -->
+                <section id="goals-page" class="page hidden">
+                    <h2>Meus Objetivos</h2>
+                    <div class="actions-bar">
+                        <button id="add-goal-btn" class="btn-primary"><i class="fas fa-plus"></i> Novo Objetivo</button>
+                    </div>
+                    <div id="goals-list" class="goals-grid">
+                        <!-- Cards de objetivos serão inseridos aqui via JS -->
+                    </div>
+                </section>
+
+                <section id="reports-page" class="page hidden">
+                    <h2>Relatórios e Gráficos</h2>
+
+                    <!-- Filtros de Período -->
+                    <div class="reports-filters">
+                        <label for="period-filter">Período:</label>
+                        <select id="period-filter" class="period-select">
+                            <option value="current-month">Este Mês</option>
+                            <option value="last-month">Mês Passado</option>
+                            <option value="current-year">Este Ano</option>
+                            <option value="last-3-months">Últimos 3 Meses</option>
+                            <option value="last-6-months">Últimos 6 Meses</option>
+                        </select>
+                    </div>
+
+                    <!-- Área do Gráfico -->
+                    <div class="reports-chart-container">
+                        <h3>Despesas por Categoria</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="reports-chart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Projeção de Fluxo de Caixa -->
+                    <div class="reports-chart-container" id="cashflow-projection-card">
+                        <h3>Projeção de Fluxo de Caixa</h3>
+                        <div class="cashflow-projection-filters">
+                            <label for="cashflow-projection-period">Período:</label>
+                            <select id="cashflow-projection-period" class="period-select">
+                                <option value="30">Próximos 30 dias</option>
+                                <option value="60">Próximos 60 dias</option>
+                                <option value="90">Próximos 90 dias</option>
+                            </select>
+                        </div>
+                        <div class="chart-wrapper">
+                            <canvas id="cashflow-projection-chart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Área da Tabela de Resumo -->
+                    <div class="reports-summary">
+                        <h3>Resumo de Gastos</h3>
+                        <div class="summary-table-container">
+                            <table id="summary-table">
+                                <thead>
+                                    <tr>
+                                        <th>Categoria</th>
+                                        <th>Valor Total</th>
+                                        <th>Percentual</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- Dados serão inseridos via JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+                <section id="tools-page" class="page hidden">
+                    <h2>Ferramentas Financeiras</h2>
+
+                    <!-- Calculadora de Juros Compostos -->
+                    <div class="tools-card">
+                        <h3><i class="fas fa-calculator"></i> Calculadora de Juros Compostos</h3>
+                        <p class="tools-description">Calcule o crescimento do seu investimento com juros compostos e
+                            aportes mensais.</p>
+
+                        <form id="compound-interest-form" class="calculator-form">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="initial-amount">Valor Inicial (R$)</label>
+                                    <input type="number" id="initial-amount" step="0.01" min="0" placeholder="0,00"
+                                        required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="monthly-contribution">Aporte Mensal (R$)</label>
+                                    <input type="number" id="monthly-contribution" step="0.01" min="0"
+                                        placeholder="0,00" required>
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="interest-rate">Taxa de Juros (% ao ano)</label>
+                                    <input type="number" id="interest-rate" step="0.01" min="0" max="100"
+                                        placeholder="0,00" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="period-years">Período (em anos)</label>
+                                    <input type="number" id="period-years" step="0.1" min="0.1" max="100"
+                                        placeholder="0" required>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn-primary calculator-btn">
+                                <i class="fas fa-calculator"></i> Calcular
+                            </button>
+                        </form>
+
+                        <div id="calculator-results" class="calculator-results hidden">
+                            <h4>Resultados do Investimento</h4>
+                            <div class="results-grid">
+                                <div class="result-item">
+                                    <span class="result-label">Valor Total Investido:</span>
+                                    <span id="total-invested" class="result-value"></span>
+                                </div>
+                                <div class="result-item">
+                                    <span class="result-label">Total em Juros:</span>
+                                    <span id="total-interest" class="result-value interest"></span>
+                                </div>
+                                <div class="result-item highlight">
+                                    <span class="result-label">Valor Final Acumulado:</span>
+                                    <span id="final-amount" class="result-value final"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Conciliação Bancária -->
+                    <div class="tools-card" id="bank-reconciliation-card">
+                        <h3><i class="fas fa-file-csv"></i> Conciliação Bancária</h3>
+                        <p class="tools-description">Faça upload do extrato bancário (.csv) e compare com suas
+                            transações já lançadas.</p>
+                        <div class="reconciliation-upload-area">
+                            <input type="file" id="reconciliation-csv-input" accept=".csv" class="hidden">
+                            <label for="reconciliation-csv-input" class="btn-secondary reconciliation-upload-label"><i
+                                    class="fas fa-upload"></i> Selecionar Extrato CSV</label>
+                            <span id="reconciliation-file-name" class="file-name"></span>
+                            <button id="reconciliation-process-btn" class="btn-primary" disabled><i
+                                    class="fas fa-search"></i> Processar Extrato</button>
+                        </div>
+                        <div id="reconciliation-results" class="reconciliation-results hidden">
+                            <div class="reconciliation-section">
+                                <h4>Transações a serem Lançadas</h4>
+                                <ul id="reconciliation-to-launch-list" class="reconciliation-list"></ul>
+                            </div>
+                            <div class="reconciliation-section">
+                                <h4>Transações já Conciliadas</h4>
+                                <div id="reconciliation-matched-info" class="matched-info"></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Seção de Perfil do Usuário -->
+                <section id="profile-page" class="page hidden">
+                    <h2><i class="fas fa-user-cog"></i> Meu Perfil</h2>
+
+                    <!-- Seção de Informações Pessoais -->
+                    <div class="profile-section">
+                        <h3><i class="fas fa-user"></i> Informações Pessoais</h3>
+                        <div class="profile-card">
+                            <form id="profile-form" class="profile-form">
+                                <div class="form-group">
+                                    <label for="profile-name">Nome Completo</label>
+                                    <input type="text" id="profile-name" placeholder="Seu nome completo" required>
+                                </div>
+                                <button type="submit" class="btn-primary">
+                                    <i class="fas fa-save"></i> Salvar Alterações
+                                </button>
+                            </form>
+                            <div id="profile-message" class="profile-message hidden"></div>
+                        </div>
+                    </div>
+
+
+                    <!-- Seção Aplicativo e Backup -->
+                    <div class="profile-section">
+                        <h3><i class="fas fa-mobile-alt"></i> Aplicativo e Backup</h3>
+                        <div class="profile-card">
+                            <p class="app-version-line">Versão instalada: <strong id="app-version-display">…</strong></p>
+                            <p id="app-update-status" class="app-version-line"></p>
+                            <div class="app-info-row">
+                                <button type="button" id="check-update-btn" class="btn-secondary">
+                                    <i class="fas fa-sync-alt"></i> Verificar atualizações
+                                </button>
+                            </div>
+                            <hr style="margin: 16px 0; border: 0; border-top: 1px solid var(--border-color);">
+                            <p class="app-version-line">Seus dados ficam apenas neste aparelho. Guarde um backup de vez em quando
+                                (por exemplo, no iCloud Drive ou enviando para você mesmo).</p>
+                            <div class="app-info-row">
+                                <button type="button" id="export-backup-btn" class="btn-secondary">
+                                    <i class="fas fa-download"></i> Exportar backup
+                                </button>
+                                <button type="button" id="import-backup-btn" class="btn-secondary">
+                                    <i class="fas fa-upload"></i> Restaurar backup
+                                </button>
+                                <input type="file" id="import-backup-input" accept="application/json,.json" class="hidden">
+                            </div>
+                            <div id="backup-message" class="profile-message hidden"></div>
+                        </div>
+                    </div>
+
+                    <!-- Seção de Aparência e Personalização -->
+                    <div class="profile-section">
+                        <h3><i class="fas fa-palette"></i> Aparência e Personalização</h3>
+                        <div class="profile-card">
+                            <div class="profile-photo-section">
+                                <h4>Foto de Perfil</h4>
+                                <div class="photo-upload-area">
+                                    <div class="current-photo">
+                                        <img id="profile-photo-preview"
+                                            src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%23e2e8f0'/><text x='50' y='55' text-anchor='middle' font-size='30' fill='%2394a3b8'>👤</text></svg>"
+                                            alt="Foto de Perfil">
+                                    </div>
+                                    <div class="photo-upload-controls">
+                                        <input type="file" id="profile-photo-input" accept="image/*" class="hidden">
+                                        <button type="button" id="change-photo-btn" class="btn-secondary">
+                                            <i class="fas fa-camera"></i> Alterar Foto
+                                        </button>
+                                        <button type="button" id="remove-photo-btn" class="btn-danger hidden">
+                                            <i class="fas fa-trash"></i> Remover
+                                        </button>
+                                    </div>
+                                    <div id="photo-upload-progress" class="upload-progress hidden">
+                                        <div class="spinner"></div>
+                                        <span>Enviando foto...</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="currency-section">
+                                <h4>Moeda Padrão</h4>
+                                <div class="form-group">
+                                    <label for="default-currency">Moeda Principal</label>
+                                    <select id="default-currency" class="currency-select">
+                                        <option value="BRL">Real Brasileiro (R$)</option>
+                                        <option value="USD">Dólar Americano ($)</option>
+                                        <option value="EUR">Euro (€)</option>
+                                    </select>
+                                    <small>Esta será a moeda exibida em toda a aplicação.</small>
+                                </div>
+                            </div>
+
+                            <div id="personalization-message" class="profile-message hidden"></div>
+                        </div>
+                    </div>
+
+                    <!-- Seção Zona de Perigo -->
+                    <div class="profile-section danger-zone">
+                        <h3><i class="fas fa-exclamation-triangle"></i> Zona de Perigo</h3>
+                        <div class="profile-card danger-card">
+                            <div class="danger-warning">
+                                <h4>⚠️ Ações Destrutivas</h4>
+                                <p>As ações nesta seção são <strong>irreversíveis</strong> e resultarão na perda
+                                    permanente de todos os dados deste aparelho.</p>
+                            </div>
+
+                            <div class="danger-actions">
+                                <button type="button" id="delete-account-btn" class="btn-danger-large">
+                                    <i class="fas fa-trash-alt"></i> Apagar todos os meus dados
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Seção de Contas a Pagar -->
+                <section id="payables-page" class="page hidden">
+                    <h2>Contas a Pagar/Receber</h2>
+                    <div class="tabs payables-tabs">
+                        <button class="tab-btn active" data-tab="overdue">Vencidas</button>
+                        <button class="tab-btn" data-tab="today">Vencendo Hoje</button>
+                        <button class="tab-btn" data-tab="next7">Próximos 7 Dias</button>
+                        <button class="tab-btn" data-tab="next30">Próximos 30 Dias</button>
+                    </div>
+                    <div class="tab-content" id="overdue-tab">
+                        <ul id="payables-overdue-list" class="payables-list"></ul>
+                    </div>
+                    <div class="tab-content hidden" id="today-tab">
+                        <ul id="payables-today-list" class="payables-list"></ul>
+                    </div>
+                    <div class="tab-content hidden" id="next7-tab">
+                        <ul id="payables-next7-list" class="payables-list"></ul>
+                    </div>
+                    <div class="tab-content hidden" id="next30-tab">
+                        <ul id="payables-next30-list" class="payables-list"></ul>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- Modal para Adicionar/Editar Transação -->
+    <div id="transaction-modal" class="modal-container hidden">
+        <div class="modal-content">
+            <button class="modal-close-btn">&times;</button>
+            <h3 id="transaction-modal-title">Nova Transação</h3>
+            <div id="transaction-message" class="form-message hidden"></div>
+            <form id="transaction-form">
+
+                <input type="hidden" id="transaction-id">
+
+
+
+                <div class="form-group">
+
+                    <label>Tipo</label>
+
+                    <div id="transaction-type-selector" class="segmented-control">
+
+                        <button type="button" class="sg-btn active" data-value="despesa">Despesa</button>
+
+                        <button type="button" class="sg-btn" data-value="receita">Receita</button>
+
+                        <button type="button" class="sg-btn" data-value="transferencia">Transferência</button>
+
+                    </div>
+
+                    <input type="hidden" id="transaction-type" value="despesa">
+
+                </div>
+
+
+
+                <div class="form-group">
+
+                    <label for="transaction-description">Descrição</label>
+
+                    <input type="text" id="transaction-description" required>
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="transaction-amount">Valor</label>
+
+                    <input type="number" step="0.01" id="transaction-amount" placeholder="R$ 0,00" required>
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="transaction-date">Data</label>
+
+                    <input type="date" id="transaction-date" required>
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="transaction-account">Conta</label>
+
+                    <select id="transaction-account" required></select>
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="transaction-category">Categoria</label>
+
+                    <input type="text" id="transaction-category" list="common-categories" required>
+
+                    <div id="category-chips" class="category-chips-container">
+
+                    </div>
+
+                </div>
+
+                <div class="form-group form-group-checkbox">
+                    <input type="checkbox" id="transaction-paid" checked>
+                    <label for="transaction-paid">Marcar como pago</label>
+                </div>
+
+
+
+                <div class="form-actions">
+
+                    <button type="submit" id="save-transaction-btn" class="btn-primary">Salvar</button>
+
+                    <button type="button" id="save-and-new-btn" class="btn-secondary">Salvar e Novo</button>
+
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal para Adicionar/Editar Conta/Cartão -->
+    <div id="account-modal" class="modal-container hidden">
+        <div class="modal-content">
+            <button class="modal-close-btn">&times;</button>
+            <h3 id="account-modal-title">Nova Conta</h3>
+            <div id="account-message" class="form-message hidden"></div>
+            <form id="account-form">
+                <input type="hidden" id="account-id">
+                <div class="form-group">
+                    <label for="account-name">Nome da Conta ou Cartão</label>
+                    <input type="text" id="account-name" placeholder="Ex: Carteira, Cartão Nubank" required>
+                </div>
+                <div class="form-group">
+                    <label for="account-type">Tipo</label>
+                    <select id="account-type" required>
+                        <option value="conta_corrente">Conta Corrente</option>
+                        <option value="poupanca">Poupança</option>
+                        <option value="dinheiro">Dinheiro</option>
+                        <option value="investimento">Investimento</option>
+                        <option value="cartao_credito">Cartão de Crédito</option>
+                        <option value="outros">Outros</option>
+                    </select>
+                </div>
+                <div class="form-group" id="initial-balance-group">
+                    <label for="account-initial-balance">Saldo Inicial</label>
+                    <input type="number" step="0.01" id="account-initial-balance" placeholder="R$ 0,00" required>
+                </div>
+                <!-- Campos específicos para cartão de crédito -->
+                <div id="credit-card-fields" class="hidden">
+                    <div class="form-group">
+                        <label for="card-limit">Limite do Cartão</label>
+                        <input type="number" step="0.01" id="card-limit" placeholder="R$ 1000,00">
+                    </div>
+                    <div class="form-group">
+                        <label for="card-closing-day">Dia do Fechamento da Fatura</label>
+                        <input type="number" id="card-closing-day" min="1" max="31" placeholder="Ex: 20">
+                    </div>
+                    <div class="form-group">
+                        <label for="card-due-day">Dia do Vencimento da Fatura</label>
+                        <input type="number" id="card-due-day" min="1" max="31" placeholder="Ex: 28">
+                    </div>
+                </div>
+                <button type="submit" class="btn-primary">Salvar</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal para Adicionar/Editar Orçamento -->
+    <div id="budget-modal" class="modal-container hidden">
+        <div class="modal-content">
+            <button class="modal-close-btn">&times;</button>
+            <h3 id="budget-modal-title">Novo Orçamento</h3>
+            <div id="budget-message" class="form-message hidden"></div>
+            <form id="budget-form">
+                <input type="hidden" id="budget-id">
+                <div class="form-group">
+                    <label for="budget-category">Categoria</label>
+                    <input type="text" id="budget-category" list="common-categories" placeholder="Ex: Alimentação"
+                        required>
+                </div>
+                <div class="form-group">
+                    <label for="budget-amount">Valor Mensal</label>
+                    <input type="number" step="0.01" id="budget-amount" placeholder="R$ 0,00" required>
+                </div>
+                <button type="submit" class="btn-primary">Salvar Orçamento</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal para Adicionar/Editar Objetivo -->
+    <div id="goal-modal" class="modal-container hidden">
+        <div class="modal-content">
+            <button class="modal-close-btn">&times;</button>
+            <h3 id="goal-modal-title">Novo Objetivo</h3>
+            <div id="goal-message" class="form-message hidden"></div>
+            <form id="goal-form">
+                <input type="hidden" id="goal-id">
+                <div class="form-group">
+                    <label for="goal-name">Nome do Objetivo</label>
+                    <input type="text" id="goal-name" placeholder="Ex: Viagem de Férias" required>
+                </div>
+                <div class="form-group">
+                    <label for="goal-target-amount">Valor Alvo</label>
+                    <input type="number" step="0.01" id="goal-target-amount" placeholder="R$ 0,00" required>
+                </div>
+                <div class="form-group">
+                    <label for="goal-current-amount">Valor Inicial Guardado</label>
+                    <input type="number" step="0.01" id="goal-current-amount" placeholder="R$ 0,00">
+                </div>
+                <div class="form-group">
+                    <label for="goal-linked-account">Vincular a uma Conta (Opcional)</label>
+                    <select id="goal-linked-account">
+                        <option value="">Nenhuma (depósito manual)</option>
+                        <!-- Contas de poupança/investimento via JS -->
+                    </select>
+                    <small>Se vincular, o saldo da conta será o valor guardado.</small>
+                </div>
+                <button type="submit" class="btn-primary">Salvar Objetivo</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal para Pagamento de Fatura -->
+    <div id="payment-modal" class="modal-container hidden">
+        <div class="modal-content">
+            <button class="modal-close-btn">&times;</button>
+            <h3 id="payment-modal-title">Pagamento de Fatura</h3>
+            <div id="payment-message" class="form-message hidden"></div>
+            <form id="payment-form">
+                <input type="hidden" id="payment-card-id">
+                <div class="form-group">
+                    <label for="payment-card-name">Cartão</label>
+                    <input type="text" id="payment-card-name" readonly>
+                </div>
+                <div class="form-group">
+                    <label for="payment-amount">Valor a Pagar</label>
+                    <input type="number" step="0.01" id="payment-amount" placeholder="R$ 0,00" required>
+                </div>
+                <div class="form-group">
+                    <label for="payment-source-account">Conta de Origem</label>
+                    <select id="payment-source-account" required>
+                        <option value="">Selecione uma conta</option>
+                        <!-- Opções de conta carregadas via JS -->
+                    </select>
+                    <small>Escolha a conta de onde sairá o dinheiro para pagar a fatura.</small>
+                </div>
+                <button type="submit" class="btn-primary">Confirmar Pagamento</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmação de Exclusão de Conta -->
+    <div id="delete-account-modal" class="modal-container hidden">
+        <div class="modal-content delete-account-modal">
+            <button class="modal-close-btn">&times;</button>
+            <h3><i class="fas fa-exclamation-triangle"></i> Apagar todos os dados</h3>
+            <div class="modal-body">
+                <div class="delete-warning">
+                    <h4>⚠️ ATENÇÃO: Esta ação é IRREVERSÍVEL!</h4>
+                    <p>Apagar os dados resultará na perda <strong>permanente</strong> de todos os seus dados:
+                    </p>
+                    <ul>
+                        <li>• Todas as suas contas bancárias</li>
+                        <li>• Todas as transações (receitas e despesas)</li>
+                        <li>• Todos os orçamentos e metas</li>
+                        <li>• Todos os cartões de crédito</li>
+                        <li>• Sua foto de perfil</li>
+                        <li>• Todas as configurações personalizadas</li>
+                        <li>• Dica: exporte um backup antes!</li>
+                    </ul>
+                    <p><strong>Esta ação não pode ser desfeita.</strong></p>
+                </div>
+
+                <div class="form-group">
+                    <label for="confirm-email">Para confirmar, digite APAGAR:</label>
+                    <input type="text" id="confirm-email" placeholder="APAGAR" autocomplete="off" autocapitalize="characters" required>
+                    <small>Digite exatamente: <strong id="user-email-display">APAGAR</strong></small>
+                </div>
+
+                <div id="delete-account-message" class="form-message hidden"></div>
+                <div class="delete-progress hidden">
+                    <div class="spinner"></div>
+                    <span>Apagando os dados...</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="cancel-delete-btn" class="btn-secondary">Cancelar</button>
+                <button type="button" id="confirm-delete-btn" class="btn-danger-large" disabled>
+                    <i class="fas fa-trash-alt"></i> Eu entendo, apagar tudo
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts JS -->
+    <!-- PWA (Service Worker + aviso de atualização): módulo independente do app -->
+    <script type="module" src="js/pwa/boot.js"></script>
+    <script type="module" src="js/main.js"></script>
+
+    <!-- Tour Guiado para Novos Usuários -->
+    <div id="tour-overlay" class="tour-overlay hidden"></div>
+    <div id="tour-tooltip" class="tour-tooltip hidden">
+        <div class="tour-tooltip-header">
+            <span id="tour-title"></span>
+            <button id="tour-close-btn" class="tour-close-btn" title="Pular Tour"
+                aria-label="Pular Tour">&times;</button>
+        </div>
+        <div id="tour-text" class="tour-tooltip-text"></div>
+        <div class="tour-progress"></div>
+        <div class="tour-tooltip-footer">
+            <button id="tour-prev-btn" class="tour-nav-btn" aria-label="Etapa anterior">Anterior</button>
+            <button id="tour-next-btn" class="tour-nav-btn" aria-label="Próxima etapa">Próximo</button>
+        </div>
+    </div>
+
+    <!-- Botão para Reiniciar Tour -->
+    <button id="restart-tour-btn" class="restart-tour-btn hidden" aria-label="Reiniciar tour guiado">
+        <i class="fas fa-redo-alt"></i>
+        Reiniciar Tour
+    </button>
+
+    <!-- Função de Scroll Suave Customizada -->
+    <script>
+        function smoothScrollTo(targetId) {
+            const target = document.getElementById(targetId);
+            if (!target) return;
+
+            const startPosition = window.pageYOffset;
+            const targetPosition = target.getBoundingClientRect().top + startPosition;
+            const distance = targetPosition - startPosition;
+            const duration = 1200; // 1.2 segundos
+            let startTime = null;
+
+            // Função de easing (ease-in-out)
+            function easeInOutCubic(t) {
+                return t < 0.5
+                    ? 4 * t * t * t
+                    : 1 - Math.pow(-2 * t + 2, 3) / 2;
+            }
+
+            function animation(currentTime) {
+                if (startTime === null) startTime = currentTime;
+                const timeElapsed = currentTime - startTime;
+                const progress = Math.min(timeElapsed / duration, 1);
+                const ease = easeInOutCubic(progress);
+
+                window.scrollTo(0, startPosition + distance * ease);
+
+                if (timeElapsed < duration) {
+                    requestAnimationFrame(animation);
+                }
+            }
+
+            requestAnimationFrame(animation);
+        }
+    </script>
+
+    <!-- Mascotes Interativos -->
+    <script src="js/mascots.js" type="module"></script>
+</body>
+
+</html>
