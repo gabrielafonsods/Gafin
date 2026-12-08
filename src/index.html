@@ -24,6 +24,7 @@
     <link rel="stylesheet" href="css/components.css">
     <link rel="stylesheet" href="css/dashboard.css">
     <link rel="stylesheet" href="css/pages/accounts.css">
+    <link rel="stylesheet" href="css/pages/cards.css">
     <link rel="stylesheet" href="css/pages/budgets-goals.css">
     <link rel="stylesheet" href="css/pages/reports.css">
     <link rel="stylesheet" href="css/pages/tools.css">
@@ -242,13 +243,19 @@
 
                 <!-- Seção de Cartões de Crédito -->
                 <section id="cards-page" class="page hidden">
-                    <h2>Controle de Cartões de Crédito</h2>
-                    <div class="actions-bar">
-                        <p>Gerencie as faturas dos seus cartões de crédito.</p>
+                    <!-- Lista de cartões -->
+                    <div id="cards-list-view">
+                        <h2>Controle de Cartões de Crédito</h2>
+                        <div class="actions-bar">
+                            <p>Acompanhe limite, faturas e compras de cada cartão.</p>
+                            <button id="add-card-btn" class="btn-primary"><i class="fas fa-plus"></i> Novo Cartão</button>
+                        </div>
+                        <div id="credit-cards-list" class="credit-cards-grid">
+                            <!-- Cartões inseridos via JS -->
+                        </div>
                     </div>
-                    <div id="credit-cards-list" class="credit-cards-grid">
-                        <!-- Faturas dos cartões serão inseridas aqui via JS -->
-                    </div>
+                    <!-- Detalhe de um cartão (faturas, compras, pagamentos) -->
+                    <div id="card-detail-view" class="hidden"></div>
                 </section>
 
                 <!-- Seção de Orçamentos -->
@@ -659,8 +666,8 @@
             <form id="account-form">
                 <input type="hidden" id="account-id">
                 <div class="form-group">
-                    <label for="account-name">Nome da Conta ou Cartão</label>
-                    <input type="text" id="account-name" placeholder="Ex: Carteira, Cartão Nubank" required>
+                    <label for="account-name">Nome da Conta</label>
+                    <input type="text" id="account-name" placeholder="Ex: Carteira, Conta Nubank" required>
                 </div>
                 <div class="form-group">
                     <label for="account-type">Tipo</label>
@@ -669,28 +676,12 @@
                         <option value="poupanca">Poupança</option>
                         <option value="dinheiro">Dinheiro</option>
                         <option value="investimento">Investimento</option>
-                        <option value="cartao_credito">Cartão de Crédito</option>
                         <option value="outros">Outros</option>
                     </select>
                 </div>
                 <div class="form-group" id="initial-balance-group">
                     <label for="account-initial-balance">Saldo Inicial</label>
                     <input type="number" step="0.01" id="account-initial-balance" placeholder="R$ 0,00" required>
-                </div>
-                <!-- Campos específicos para cartão de crédito -->
-                <div id="credit-card-fields" class="hidden">
-                    <div class="form-group">
-                        <label for="card-limit">Limite do Cartão</label>
-                        <input type="number" step="0.01" id="card-limit" placeholder="R$ 1000,00">
-                    </div>
-                    <div class="form-group">
-                        <label for="card-closing-day">Dia do Fechamento da Fatura</label>
-                        <input type="number" id="card-closing-day" min="1" max="31" placeholder="Ex: 20">
-                    </div>
-                    <div class="form-group">
-                        <label for="card-due-day">Dia do Vencimento da Fatura</label>
-                        <input type="number" id="card-due-day" min="1" max="31" placeholder="Ex: 28">
-                    </div>
                 </div>
                 <button type="submit" class="btn-primary">Salvar</button>
             </form>
@@ -753,30 +744,96 @@
     </div>
 
     <!-- Modal para Pagamento de Fatura -->
-    <div id="payment-modal" class="modal-container hidden">
+    <!-- Modal: novo/editar cartão -->
+    <div id="card-modal" class="modal-container hidden">
         <div class="modal-content">
             <button class="modal-close-btn">&times;</button>
-            <h3 id="payment-modal-title">Pagamento de Fatura</h3>
-            <div id="payment-message" class="form-message hidden"></div>
-            <form id="payment-form">
+            <h3 id="card-modal-title">Novo Cartão</h3>
+            <div id="card-message" class="form-message hidden"></div>
+            <form id="card-form" novalidate>
+                <input type="hidden" id="card-id">
+                <div class="form-group">
+                    <label for="card-name">Apelido do cartão</label>
+                    <input type="text" id="card-name" placeholder="Ex: Nubank, Itaú Black" maxlength="40" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label for="card-limit">Limite</label>
+                    <input type="number" step="0.01" min="0" inputmode="decimal" id="card-limit" placeholder="R$ 0,00">
+                </div>
+                <div class="form-group">
+                    <label for="card-closing-day">Dia em que a fatura fecha</label>
+                    <input type="number" min="1" max="31" inputmode="numeric" id="card-closing-day" placeholder="Ex: 10">
+                    <small>Compras feitas até esse dia entram na fatura que fecha nele.</small>
+                </div>
+                <div class="form-group">
+                    <label for="card-due-day">Dia do vencimento</label>
+                    <input type="number" min="1" max="31" inputmode="numeric" id="card-due-day" placeholder="Ex: 17">
+                </div>
+                <button type="submit" class="btn-primary">Salvar cartão</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: compra no cartão -->
+    <div id="card-purchase-modal" class="modal-container hidden">
+        <div class="modal-content">
+            <button class="modal-close-btn">&times;</button>
+            <h3 id="card-purchase-title">Nova compra no cartão</h3>
+            <div id="card-purchase-message" class="form-message hidden"></div>
+            <form id="card-purchase-form" novalidate>
+                <input type="hidden" id="purchase-card-id">
+                <input type="hidden" id="purchase-id">
+                <div class="form-group">
+                    <label for="purchase-description">Descrição</label>
+                    <input type="text" id="purchase-description" placeholder="Ex: Mercado, TV nova" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label for="purchase-amount">Valor total da compra</label>
+                    <input type="number" step="0.01" min="0" inputmode="decimal" id="purchase-amount" placeholder="R$ 0,00">
+                </div>
+                <div class="form-group">
+                    <label for="purchase-date">Data da compra</label>
+                    <input type="date" id="purchase-date">
+                </div>
+                <div class="form-group">
+                    <label for="purchase-installments">Parcelas</label>
+                    <select id="purchase-installments"></select>
+                </div>
+                <div class="form-group">
+                    <label for="purchase-category">Categoria</label>
+                    <input type="text" id="purchase-category" list="common-categories" placeholder="Ex: Alimentação" autocomplete="off">
+                </div>
+                <div id="purchase-preview" class="purchase-preview"></div>
+                <button type="submit" class="btn-primary">Salvar compra</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: pagar fatura -->
+    <div id="card-payment-modal" class="modal-container hidden">
+        <div class="modal-content">
+            <button class="modal-close-btn">&times;</button>
+            <h3>Pagar fatura</h3>
+            <div id="card-payment-message" class="form-message hidden"></div>
+            <form id="card-payment-form" novalidate>
                 <input type="hidden" id="payment-card-id">
+                <input type="hidden" id="payment-invoice-key">
+                <p id="payment-invoice-info" class="payment-invoice-info"></p>
                 <div class="form-group">
-                    <label for="payment-card-name">Cartão</label>
-                    <input type="text" id="payment-card-name" readonly>
+                    <label for="payment-amount">Valor do pagamento</label>
+                    <input type="number" step="0.01" min="0" inputmode="decimal" id="payment-amount" placeholder="R$ 0,00">
+                    <button type="button" id="payment-fill-remaining" class="btn-link">Pagar o valor restante</button>
                 </div>
                 <div class="form-group">
-                    <label for="payment-amount">Valor a Pagar</label>
-                    <input type="number" step="0.01" id="payment-amount" placeholder="R$ 0,00" required>
+                    <label for="payment-date">Data do pagamento</label>
+                    <input type="date" id="payment-date">
                 </div>
                 <div class="form-group">
-                    <label for="payment-source-account">Conta de Origem</label>
-                    <select id="payment-source-account" required>
-                        <option value="">Selecione uma conta</option>
-                        <!-- Opções de conta carregadas via JS -->
-                    </select>
-                    <small>Escolha a conta de onde sairá o dinheiro para pagar a fatura.</small>
+                    <label for="payment-source-account">Pagar com</label>
+                    <select id="payment-source-account"></select>
+                    <small>O valor sai do saldo da conta escolhida.</small>
                 </div>
-                <button type="submit" class="btn-primary">Confirmar Pagamento</button>
+                <button type="submit" class="btn-primary">Confirmar pagamento</button>
             </form>
         </div>
     </div>

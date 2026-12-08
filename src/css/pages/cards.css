@@ -1,0 +1,84 @@
+/* ===== Cartões de crédito ===== */
+
+.credit-cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem; }
+
+.card-tile {
+    background: var(--bg-light); border-radius: 16px; box-shadow: var(--shadow);
+    padding: 1.1rem 1.2rem; cursor: pointer; border: 1px solid transparent;
+    transition: transform .12s ease, border-color .12s ease;
+}
+.card-tile:hover { border-color: var(--primary-color); transform: translateY(-1px); }
+.card-tile:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.card-tile-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.card-tile-head h3 { font-size: 1.1rem; display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.card-tile-head h3 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-tile-head i { color: var(--primary-color); }
+.card-tile-available { margin: .8rem 0 .4rem; color: var(--text-light); font-size: .85rem; }
+.card-tile-available strong { display: block; font-size: 1.35rem; color: var(--text-color); }
+.card-tile-meta { margin-top: .7rem; display: grid; gap: .35rem; font-size: .85rem; color: var(--text-light); }
+.card-tile-meta div { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.card-tile-meta strong { color: var(--text-color); }
+
+.limit-bar { height: 8px; border-radius: 999px; background: var(--border-color); overflow: hidden; }
+.limit-bar > div { height: 100%; border-radius: 999px; background: var(--primary-color); transition: width .3s ease; }
+.limit-bar > div.warn { background: var(--warning-color); }
+.limit-bar > div.danger { background: var(--danger-color); }
+.limit-caption { display: flex; justify-content: space-between; font-size: .78rem; color: var(--text-light); margin-top: .3rem; }
+
+.chip { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: .72rem; font-weight: 600; white-space: nowrap; }
+.chip-aberta { background: #dbeafe; color: #1d4ed8; }
+.chip-fechada { background: #fef3c7; color: #b45309; }
+.chip-parcial { background: #ede9fe; color: #6d28d9; }
+.chip-vencida { background: #fee2e2; color: #b91c1c; }
+.chip-paga { background: #d1fae5; color: #047857; }
+.chip-futura, .chip-vazia { background: #f1f5f9; color: #64748b; }
+
+.cards-empty { text-align: center; padding: 2.5rem 1rem; color: var(--text-light); background: var(--bg-light); border-radius: 16px; box-shadow: var(--shadow); }
+.cards-empty i { font-size: 2rem; color: var(--primary-color); margin-bottom: .6rem; }
+
+/* ----- detalhe ----- */
+.btn-link { background: none; border: 0; color: var(--primary-color); font: inherit; font-weight: 600; cursor: pointer; padding: .3rem 0; }
+.card-detail-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .8rem; flex-wrap: wrap; }
+.card-detail-title { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: 1rem; }
+.card-detail-title h2 { margin: 0; }
+.card-detail-title .btn-action { margin-left: .3rem; }
+
+.card-panel { background: var(--bg-light); border-radius: 16px; box-shadow: var(--shadow); padding: 1.1rem 1.2rem; margin-bottom: 1rem; }
+.card-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .8rem; text-align: center; }
+.card-stats small { display: block; color: var(--text-light); font-size: .75rem; }
+.card-stats strong { font-size: 1rem; }
+
+.invoice-nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
+.invoice-nav button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border-color); background: var(--bg-light); cursor: pointer; font-size: 1rem; color: var(--text-color); }
+.invoice-nav button:disabled { opacity: .35; cursor: default; }
+.invoice-nav-label { text-align: center; }
+.invoice-nav-label strong { display: block; }
+.invoice-dates { text-align: center; color: var(--text-light); font-size: .82rem; margin-bottom: .9rem; }
+.invoice-totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; text-align: center; padding: .8rem 0; border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); }
+.invoice-totals small { display: block; color: var(--text-light); font-size: .75rem; }
+.invoice-totals strong { font-size: 1.05rem; }
+.invoice-totals .remaining strong { color: var(--primary-color); }
+.invoice-actions { display: flex; gap: .6rem; margin-top: .9rem; flex-wrap: wrap; }
+.invoice-actions button { flex: 1 1 140px; }
+
+.card-section-title { font-size: .95rem; margin: 1rem 0 .4rem; }
+.item-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .65rem 0; border-bottom: 1px solid var(--border-color); }
+.item-row:last-child { border-bottom: 0; }
+.item-main { min-width: 0; flex: 1; }
+.item-main strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.item-main small { color: var(--text-light); }
+.item-badge { display: inline-block; margin-left: .35rem; padding: 0 .4rem; border-radius: 6px; background: #ede9fe; color: #6d28d9; font-size: .72rem; font-weight: 600; }
+.item-amount { font-weight: 600; white-space: nowrap; }
+.item-amount.credit { color: var(--secondary-color); }
+.item-amount.payment { color: var(--secondary-color); }
+.item-actions { display: flex; gap: .25rem; }
+.empty-line { color: var(--text-light); font-size: .9rem; padding: .6rem 0; }
+
+.purchase-preview { background: #f5f3ff; color: #5b21b6; border-radius: 10px; padding: .6rem .8rem; margin-bottom: .8rem; font-size: .85rem; min-height: 1.2em; }
+.purchase-preview.warn { background: #fef3c7; color: #92400e; }
+.purchase-preview:empty { display: none; }
+.payment-invoice-info { background: #f5f3ff; border-radius: 10px; padding: .6rem .8rem; margin-bottom: .8rem; font-size: .9rem; }
+
+@media (max-width: 480px) {
+    .card-stats strong, .invoice-totals strong { font-size: .92rem; }
+}

@@ -36,6 +36,21 @@
 
 export const DB_NAME = 'gafin';
 
+/**
+ * v2: cartões usam creditLimit/closingDay/dueDay. Converte os nomes antigos
+ * (limit/closeDay) do esqueleto original. Usada na migration e na importação
+ * de backups feitos na v1.
+ */
+export function upgradeAccountRecordV2(row) {
+    if (row.type !== 'cartao_credito') return row;
+    const next = { ...row };
+    if (next.creditLimit === undefined && next.limit !== undefined) next.creditLimit = Number(next.limit) || 0;
+    if (next.closingDay === undefined && next.closeDay !== undefined) next.closingDay = Number(next.closeDay) || null;
+    delete next.limit;
+    delete next.closeDay;
+    return next;
+}
+
 export const MIGRATIONS = [
     {
         version: 1,
@@ -57,6 +72,23 @@ export const MIGRATIONS = [
 
             // Metadados técnicos (histórico de migrations, datas de criação)
             db.createObjectStore('meta', { keyPath: 'key' });
+        },
+    },
+    {
+        version: 2,
+        name: 'cartões de crédito: pagamentos de fatura e campos novos',
+        up(db, tx) {
+            const payments = db.createObjectStore('cardPayments', { keyPath: 'id' });
+            payments.createIndex('cardId', 'cardId');
+
+            // Converte cartões criados com os nomes antigos de campos (sem perder nada)
+            tx.objectStore('accounts').openCursor().onsuccess = (event) => {
+                const cursor = event.target.result;
+                if (!cursor) return;
+                const next = upgradeAccountRecordV2(cursor.value);
+                if (next !== cursor.value) cursor.update(next);
+                cursor.continue();
+            };
         },
     },
 ];

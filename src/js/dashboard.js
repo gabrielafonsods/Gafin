@@ -1,5 +1,6 @@
 // js/dashboard.js
-import { formatCurrency, getBillingCycle } from './utils.js';
+import { formatCurrency } from './utils.js';
+import { payableInvoices } from './cards-logic.js';
 import { currentMonthKey } from './db/timestamp.js';
 
 let mainChart = null;
@@ -11,7 +12,7 @@ let mainChart = null;
  * @param {Array} userBudgets Os orçamentos do usuário.
  * @param {string} userCurrency A moeda do usuário.
  */
-export function loadDashboardData(userAccounts, userTransactions, userBudgets, userCurrency) {
+export function loadDashboardData(userAccounts, userTransactions, userBudgets, userCurrency, userCardPayments = []) {
     const totalBalanceEl = document.getElementById('total-balance');
     const monthlyIncomeEl = document.getElementById('monthly-income');
     const monthlyExpensesEl = document.getElementById('monthly-expenses');
@@ -84,7 +85,7 @@ export function loadDashboardData(userAccounts, userTransactions, userBudgets, u
     }
 
     renderBudgetsOverview(userTransactions, userBudgets, userCurrency);
-    renderUpcomingInvoices(userAccounts, userTransactions, userCurrency);
+    renderUpcomingInvoices(userAccounts, userTransactions, userCardPayments, userCurrency);
     
     // Prepara dados para o gráfico principal
     const monthlyData = {};
@@ -198,46 +199,27 @@ export function renderBudgetsOverview(userTransactions, userBudgets, userCurrenc
 }
 
 /**
- * Renderiza a lista de faturas de cartão de crédito próximas do vencimento.
+ * Renderiza as faturas de cartão a pagar (fechadas com saldo + a fatura atual com saldo).
  * @param {Array} userAccounts As contas do usuário.
  * @param {Array} userTransactions As transações do usuário.
+ * @param {Array} userCardPayments Os pagamentos de fatura.
  * @param {string} userCurrency A moeda do usuário.
  */
-function renderUpcomingInvoices(userAccounts, userTransactions, userCurrency) {
+function renderUpcomingInvoices(userAccounts, userTransactions, userCardPayments, userCurrency) {
     const listEl = document.getElementById('upcoming-invoices-list');
     if (!listEl) return;
 
     listEl.innerHTML = '';
 
-    const creditCards = userAccounts.filter(acc => acc.type === 'cartao_credito');
-    const upcomingInvoices = [];
     const today = new Date();
-    today.setHours(0, 0, 0, 0); // Normalizar para o início do dia
+    today.setHours(0, 0, 0, 0);
 
-    creditCards.forEach(card => {
-        const billCycle = getBillingCycle(card);
-        
-        // Considerar apenas faturas com vencimento no futuro
-        if (billCycle.due >= today) {
-            const billTransactions = userTransactions.filter(t => 
-                t.accountId === card.id &&
-                t.date.toDate() >= billCycle.start &&
-                t.date.toDate() <= billCycle.end
-            );
-            const billTotal = billTransactions.reduce((sum, t) => sum + t.amount, 0);
+    const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-            if (billTotal > 0) {
-                upcomingInvoices.push({
-                    cardName: card.name,
-                    dueDate: billCycle.due,
-                    total: billTotal
-                });
-            }
-        }
-    });
-
-    // Ordenar faturas pela data de vencimento mais próxima
-    upcomingInvoices.sort((a, b) => a.dueDate - b.dueDate);
+    const upcomingInvoices = userAccounts
+        .filter(acc => acc.type === 'cartao_credito')
+        .flatMap(card => payableInvoices(card, userTransactions, userCardPayments))
+        .sort((a, b) => a.dueDate - b.dueDate);
 
     if (upcomingInvoices.length === 0) {
         listEl.innerHTML = '<li class="empty-state-small">Nenhuma fatura próxima.</li>';
@@ -246,21 +228,24 @@ function renderUpcomingInvoices(userAccounts, userTransactions, userCurrency) {
 
     upcomingInvoices.slice(0, 4).forEach(invoice => {
         const li = document.createElement('li');
-        const daysUntilDue = Math.ceil((invoice.dueDate - today) / (1000 * 60 * 60 * 24));
+        const daysUntilDue = Math.round((invoice.dueDate - today) / (1000 * 60 * 60 * 24));
         let dueDateText;
-        if (daysUntilDue === 0) {
+        if (daysUntilDue < 0) {
+            dueDateText = `Venceu há ${-daysUntilDue} ${daysUntilDue === -1 ? 'dia' : 'dias'}`;
+        } else if (daysUntilDue === 0) {
             dueDateText = 'Vence hoje';
         } else if (daysUntilDue === 1) {
             dueDateText = 'Vence amanhã';
         } else {
             dueDateText = `Vence em ${daysUntilDue} dias`;
         }
+        const color = daysUntilDue < 0 ? 'var(--danger-color)' : 'var(--info-color)';
 
         li.innerHTML = `
-            <span><i class="fas fa-file-invoice-dollar" style="color: var(--info-color);"></i> ${invoice.cardName}</span>
+            <span><i class="fas fa-file-invoice-dollar" style="color: ${color};"></i> ${esc(invoice.card.name)}</span>
             <div class="invoice-details">
                 <small>${dueDateText} (${invoice.dueDate.toLocaleDateString('pt-BR')})</small>
-                <strong>${formatCurrency(invoice.total, userCurrency)}</strong>
+                <strong>${formatCurrency(invoice.remaining, userCurrency)}</strong>
             </div>
         `;
         listEl.appendChild(li);

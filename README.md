@@ -40,6 +40,15 @@ Testar no PC: `npm run dev` → http://localhost:8080 (refaz o build ao salvar a
 - Mudou a estrutura do banco? **Não apague nada**: adicione uma migration no final de `src/js/db/migrations.js` (há um exemplo comentado). Cada migration roda numa transação única: se der erro, o navegador desfaz tudo e o banco continua como estava.
 - O app pede `navigator.storage.persist()`. Mesmo assim, o iOS pode despejar dados de sites em casos extremos (pouco espaço). Por isso existe **Exportar/Restaurar backup** no Perfil. Exporte de vez em quando.
 
+## Cartões de crédito
+
+- Cadastre o cartão em **Cartões → Novo Cartão** (apelido, limite, dia que a fatura fecha e dia de vencimento).
+- Lance compras no cartão (à vista ou parceladas) pela tela do cartão ou pelo botão **+** (escolha o cartão como conta).
+- **Fechamento é inclusivo:** com fechamento no dia 10, compras até o dia 10 entram na fatura que fecha nele; a partir do dia 11, na seguinte.
+- Compra parcelada consome o limite pelo valor **total**; o limite volta conforme as faturas são pagas.
+- Pagamentos de fatura podem ser parciais e ficam registrados em `cardPayments` (não contam como despesa nos relatórios; só reduzem o saldo da conta de origem).
+- Regras de fatura: `src/js/cards-logic.js` (funções puras). Tela: `src/js/cards.js`.
+
 ## Estrutura
 
 ```
@@ -49,7 +58,9 @@ scripts/dev-server.mjs         servidor local (npm run dev)
 src/index.html
 src/manifest.webmanifest
 src/sw.js                      modelo do Service Worker (carimbado no build)
-src/js/db/                     IndexedDB: migrations, abertura, repositório
+src/js/db/                     IndexedDB: migrations (v1 inicial, v2 cartões), abertura, repositório
+src/js/cards-logic.js          regras de fatura/parcelas/limite (puras)
+src/js/cards.js                tela de cartões
 src/js/pwa/                    registro do SW + aviso de atualização
 src/js/*.js                    telas do app (do projeto original)
 src/vendor/                    Chart.js, Font Awesome e Poppins locais (offline)

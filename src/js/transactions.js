@@ -1,4 +1,5 @@
-import { formatCurrency, getBillingCycle } from './utils.js';
+import { formatCurrency } from './utils.js';
+import { invoiceKeyForDate } from './cards-logic.js';
 import { openModal, closeModal, showMessage, showToast } from './ui.js';
 import { saveTransaction, saveAccount, deleteAccount, deleteTransaction } from './db/repository.js';
 import { Timestamp, dateInputToTimestamp, timestampToDateInput } from './db/timestamp.js';
@@ -21,15 +22,12 @@ export function initTransactions(user, accounts, transactions, onUpdate) {
     document.getElementById('add-account-btn')?.addEventListener('click', openNewAccountModal);
     document.getElementById('account-form')?.addEventListener('submit', handleAccountFormSubmit);
     document.getElementById('accounts-list')?.addEventListener('click', handleAccountActions);
-    document.getElementById('credit-cards-list')?.addEventListener('click', handleCardActions);
-    document.getElementById('payment-form')?.addEventListener('submit', handlePaymentFormSubmit);
     document.getElementById('export-excel-btn')?.addEventListener('click', exportToExcel);
     document.getElementById('export-pdf-btn')?.addEventListener('click', exportToPDF);
     document.getElementById('payables-page')?.addEventListener('click', handlePayableActions);
     document.querySelector('#transactions-table tbody')?.addEventListener('click', handleTransactionActions);
     document.getElementById('transaction-type-selector')?.addEventListener('click', handleTypeSelector);
     document.getElementById('category-chips')?.addEventListener('click', handleCategoryChipClick);
-    document.getElementById('account-type')?.addEventListener('change', (e) => toggleCreditCardFields(e.target.value));
     document.getElementById('save-and-new-btn')?.addEventListener('click', handleSaveAndNew);
 }
 
@@ -44,18 +42,6 @@ function handleTypeSelector(e) {
 function handleCategoryChipClick(e) {
     if (!e.target.classList.contains('category-chip')) return;
     document.getElementById('transaction-category').value = e.target.textContent;
-}
-
-function toggleCreditCardFields(type) {
-    const creditCardFields = document.getElementById('credit-card-fields');
-    const initialBalanceGroup = document.getElementById('initial-balance-group');
-    if (type === 'cartao_credito') {
-        creditCardFields.classList.remove('hidden');
-        initialBalanceGroup.classList.add('hidden');
-    } else {
-        creditCardFields.classList.add('hidden');
-        initialBalanceGroup.classList.remove('hidden');
-    }
 }
 
 async function handleSaveAndNew(e) {
@@ -178,6 +164,21 @@ async function handleTransactionFormSubmit(e) {
         isPaid: form['transaction-paid'].checked
     };
 
+    // Lançamento em cartão de crédito: entra na fatura correspondente à data
+    const card = userAccounts.find(a => a.id === accountId && a.type === 'cartao_credito');
+    if (card) {
+        if (data.type === 'transferencia') {
+            markFieldError(form['transaction-account'], 'Transferência não vale para cartão');
+            showToast('Conta inválida', 'Escolha uma conta (não um cartão) para transferências', 'warning');
+            return;
+        }
+        data.isPaid = true; // a fatura é que fica pendente, não a compra
+        const existing = id ? userTransactions.find(t => t.id === id) : null;
+        const sameDay = existing && existing.accountId === accountId && existing.invoiceKey &&
+            timestampToDateInput(existing.date) === form['transaction-date'].value;
+        data.invoiceKey = sameDay ? existing.invoiceKey : invoiceKeyForDate(card, data.date.toDate());
+    }
+
     try {
         await saveTransaction(data, id);
 
@@ -235,6 +236,10 @@ async function handleTransactionActions(e) {
         }
     } else if (target.classList.contains('btn-edit')) {
         const transaction = userTransactions.find(t => t.id === transactionId);
+        if (transaction && transaction.installmentGroupId) {
+            showToast('Compra parcelada', 'Para editar, abra o cartão na tela Cartões.', 'warning');
+            return;
+        }
         if (transaction) {
             openQuickAddModal();
             const form = document.getElementById('transaction-form');
@@ -283,7 +288,6 @@ function openNewAccountModal() {
     form.reset();
     form['account-id'].value = '';
     document.getElementById('account-modal-title').textContent = 'Nova Conta';
-    toggleCreditCardFields(form['account-type'].value);
     openModal('account-modal');
 }
 
@@ -297,13 +301,6 @@ async function handleAccountFormSubmit(e) {
         type: type,
         initialBalance: parseFloat(form['account-initial-balance'].value) || 0
     };
-
-    if (type === 'cartao_credito') {
-        data.limit = parseFloat(form['card-limit'].value) || 0;
-        data.closeDay = parseInt(form['card-closing-day'].value, 10);
-        data.dueDay = parseInt(form['card-due-day'].value, 10);
-        delete data.initialBalance; // Not needed for credit cards
-    }
 
     try {
         await saveAccount(data, id);
@@ -330,15 +327,7 @@ async function handleAccountActions(e) {
             form['account-name'].value = acc.name;
             form['account-type'].value = acc.type;
 
-            toggleCreditCardFields(acc.type);
-
-            if (acc.type === 'cartao_credito') {
-                form['card-limit'].value = acc.limit;
-                form['card-closing-day'].value = acc.closeDay;
-                form['card-due-day'].value = acc.dueDay;
-            } else {
-                form['account-initial-balance'].value = acc.initialBalance;
-            }
+            form['account-initial-balance'].value = acc.initialBalance;
 
             document.getElementById('account-modal-title').textContent = 'Editar Conta';
             openModal('account-modal');
@@ -353,28 +342,6 @@ async function handleAccountActions(e) {
                 alert("Não foi possível excluir a conta. Verifique se existem transações associadas.");
             }
         }
-    }
-}
-
-async function handlePaymentFormSubmit(e) {
-    e.preventDefault();
-    const form = e.target;
-    const data = {
-        type: 'despesa',
-        description: `Pagamento Fatura ${form['payment-card-name'].value}`,
-        amount: parseFloat(form['payment-amount'].value),
-        date: Timestamp.now(),
-        accountId: form['payment-source-account'].value,
-        category: 'Pagamento de Fatura',
-        isPaid: true
-    };
-    try {
-        await saveTransaction(data, null);
-        closeModal('payment-modal');
-        onUpdateCallback();
-    } catch (error) {
-        console.error("Erro ao processar pagamento:", error);
-        showMessage('payment-message', 'Não foi possível processar o pagamento. Tente novamente.', 'error');
     }
 }
 
@@ -472,67 +439,19 @@ export function loadPayablesData() {
 
 function populateAccountOptions(selectElement) {
     if (!selectElement) return;
-    selectElement.innerHTML = '<option value="">Selecione</option>';
-    userAccounts.filter(a => a.type !== 'cartao_credito').forEach(acc => {
-        selectElement.innerHTML += `<option value="${acc.id}">${acc.name}</option>`;
-    });
-}
-
-
-export function loadCardsData(accounts, transactions, currency) {
-    const list = document.getElementById('credit-cards-list');
-    if (!list) return;
-    list.innerHTML = '';
-    accounts.filter(acc => acc.type === 'cartao_credito').forEach(card => {
-        const cardElement = document.createElement('div');
-        cardElement.className = 'credit-card-card'; // Similar to account-card
-
-        // Calculate current bill
-        const cycle = getBillingCycle(card);
-        const currentBill = transactions.filter(t =>
-            t.accountId === card.id &&
-            t.date.toDate() >= cycle.start &&
-            t.date.toDate() <= cycle.end
-        ).reduce((sum, t) => sum + t.amount, 0);
-
-        cardElement.innerHTML = `
-            <div class="credit-card-header">
-                <h3>${card.name}</h3>
-                <span class="card-flag">${card.flag || ''}</span>
-            </div>
-            <div class="credit-card-body">
-                <p>Fatura Atual: <span class="card-bill">${formatCurrency(currentBill, currency)}</span></p>
-                <p>Limite: <span class="card-limit">${formatCurrency(card.limit, currency)}</span></p>
-            </div>
-            <div class="credit-card-footer">
-                 <p>Vencimento: Dia ${card.dueDay}</p>
-                 <p>Fechamento: Dia ${card.closeDay}</p>
-            </div>
-            <div class="credit-card-actions">
-                <button class="btn-action btn-pay" data-id="${card.id}" data-name="${card.name}" data-bill="${currentBill}" title="Pagar Fatura"><i class="fas fa-dollar-sign"></i></button>
-                <button class="btn-action btn-edit" data-id="${card.id}" title="Editar"><i class="fas fa-pencil-alt"></i></button>
-                <button class="btn-action btn-delete" data-id="${card.id}" title="Excluir"><i class="fas fa-trash-alt"></i></button>
-            </div>
-        `;
-        list.appendChild(cardElement);
-    });
-}
-
-
-function handleCardActions(e) {
-    const button = e.target.closest('button');
-    if (!button) return;
-    const id = button.dataset.id;
-    if (!id) return;
-
-    if (button.classList.contains('btn-edit')) {
-        console.log('Edit card:', id);
-    } else if (button.classList.contains('btn-delete')) {
-        console.log('Delete card:', id);
-    } else if (button.classList.contains('btn-pay')) {
-        console.log('Pay card:', id);
+    const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const accounts = userAccounts.filter(a => a.type !== 'cartao_credito');
+    const cards = userAccounts.filter(a => a.type === 'cartao_credito');
+    let html = '<option value="">Selecione</option>';
+    if (accounts.length) {
+        html += '<optgroup label="Contas">' + accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('') + '</optgroup>';
     }
+    if (cards.length) {
+        html += '<optgroup label="Cartões de crédito">' + cards.map(c => `<option value="${esc(c.id)}">${esc(c.name)} (cartão)</option>`).join('') + '</optgroup>';
+    }
+    selectElement.innerHTML = html;
 }
+
 
 function exportToExcel() {
     console.log('Export to Excel not implemented yet.');

@@ -2,7 +2,7 @@
 // Camada de dados local (IndexedDB). Mantém a mesma "forma" do antigo
 // firestore.js para que o restante do app mude o mínimo possível.
 import { withTransaction, reqToPromise } from './database.js';
-import { LATEST_VERSION } from './migrations.js';
+import { LATEST_VERSION, upgradeAccountRecordV2 } from './migrations.js';
 import { Timestamp } from './timestamp.js';
 
 const DEFAULT_PROFILE = {
@@ -37,18 +37,20 @@ function hydrate(row) {
 // ---------- leitura ----------
 
 export async function fetchAllData() {
-    return withTransaction(['accounts', 'transactions', 'budgets', 'goals'], 'readonly', async (tx) => {
-        const [accounts, transactions, budgets, goals] = await Promise.all([
+    return withTransaction(['accounts', 'transactions', 'budgets', 'goals', 'cardPayments'], 'readonly', async (tx) => {
+        const [accounts, transactions, budgets, goals, cardPayments] = await Promise.all([
             reqToPromise(tx.objectStore('accounts').getAll()),
             reqToPromise(tx.objectStore('transactions').getAll()),
             reqToPromise(tx.objectStore('budgets').getAll()),
             reqToPromise(tx.objectStore('goals').getAll()),
+            reqToPromise(tx.objectStore('cardPayments').getAll()),
         ]);
         return {
             userAccounts: accounts,
             userTransactions: transactions.map(hydrate),
             userBudgets: budgets,
             userGoals: goals,
+            userCardPayments: cardPayments.map(hydrate),
         };
     });
 }
@@ -86,9 +88,54 @@ export const deleteTransaction = (docId) => deleteRecord('transactions', docId);
 export const deleteBudget = (docId) => deleteRecord('budgets', docId);
 export const deleteGoal = (docId) => deleteRecord('goals', docId);
 
-/** Exclui a conta e, na mesma transação, suas transações (e desvincula metas). */
+// ---------- cartões de crédito ----------
+
+export const saveCardPayment = (data, docId) => saveRecord('cardPayments', data, docId);
+export const deleteCardPayment = (docId) => deleteRecord('cardPayments', docId);
+
+/** Grava várias transações de uma vez (todas ou nenhuma). Ex.: as parcelas de uma compra. */
+export async function addTransactionsBatch(rows) {
+    return withTransaction(['transactions'], 'readwrite', (tx) => {
+        const store = tx.objectStore('transactions');
+        const now = Date.now();
+        return rows.map((row) => {
+            const id = newId();
+            store.add({ ...serialize(row), id, createdAt: now });
+            return id;
+        });
+    });
+}
+
+/** Aplica o mesmo ajuste (ex.: nova descrição/categoria) a várias transações, atomicamente. */
+export async function updateTransactionsBatch(ids, patch) {
+    return withTransaction(['transactions'], 'readwrite', async (tx) => {
+        const store = tx.objectStore('transactions');
+        for (const id of ids) {
+            const existing = await reqToPromise(store.get(id));
+            if (existing) store.put({ ...existing, ...serialize(patch), id, updatedAt: Date.now() });
+        }
+    });
+}
+
+export async function deleteTransactionsBatch(ids) {
+    return withTransaction(['transactions'], 'readwrite', (tx) => {
+        const store = tx.objectStore('transactions');
+        ids.forEach((id) => store.delete(id));
+    });
+}
+
+/**
+ * Exclui a conta/cartão e, na mesma transação, o que depende dela:
+ *  - suas transações e (se for cartão) seus pagamentos de fatura;
+ *  - metas vinculadas ficam sem vínculo;
+ *  - pagamentos de fatura que saíram desta conta continuam valendo para a fatura,
+ *    só perdem o vínculo com a conta (guardamos o nome para o histórico).
+ */
 export async function deleteAccount(accountId) {
-    return withTransaction(['accounts', 'transactions', 'goals'], 'readwrite', async (tx) => {
+    return withTransaction(['accounts', 'transactions', 'goals', 'cardPayments'], 'readwrite', async (tx) => {
+        const accountsStore = tx.objectStore('accounts');
+        const account = await reqToPromise(accountsStore.get(accountId));
+
         const txStore = tx.objectStore('transactions');
         const keys = await reqToPromise(txStore.index('accountId').getAllKeys(accountId));
         keys.forEach((key) => txStore.delete(key));
@@ -98,7 +145,16 @@ export async function deleteAccount(accountId) {
         goals.filter((g) => g.linkedAccountId === accountId)
             .forEach((g) => goalsStore.put({ ...g, linkedAccountId: null }));
 
-        tx.objectStore('accounts').delete(accountId);
+        const paymentsStore = tx.objectStore('cardPayments');
+        const payments = await reqToPromise(paymentsStore.getAll());
+        if (account && account.type === 'cartao_credito') {
+            payments.filter((p) => p.cardId === accountId).forEach((p) => paymentsStore.delete(p.id));
+        } else {
+            payments.filter((p) => p.fromAccountId === accountId)
+                .forEach((p) => paymentsStore.put({ ...p, fromAccountId: null }));
+        }
+
+        accountsStore.delete(accountId);
     });
 }
 
@@ -123,7 +179,7 @@ export async function updateProfile(patch) {
 
 // ---------- saldos (lógica original, sem alterações) ----------
 
-export function calculateAllBalances(userAccounts, userTransactions) {
+export function calculateAllBalances(userAccounts, userTransactions, cardPayments = []) {
     userAccounts.forEach((account) => {
         if (account.type === 'cartao_credito') {
             account.currentBalance = 0;
@@ -135,6 +191,10 @@ export function calculateAllBalances(userAccounts, userTransactions) {
                     if (t.type === 'receita') currentBalance += t.amount;
                     else if (t.type === 'despesa') currentBalance -= t.amount;
                 });
+            // Pagamentos de fatura saem do saldo da conta de origem
+            cardPayments
+                .filter((p) => p.fromAccountId === account.id)
+                .forEach((p) => { currentBalance -= p.amount; });
             account.currentBalance = currentBalance;
         }
     });
@@ -144,7 +204,13 @@ export function calculateAllBalances(userAccounts, userTransactions) {
 // ---------- backup / restauração ----------
 
 const BACKUP_FORMAT = 'gafin-backup';
-const DATA_STORES = ['accounts', 'transactions', 'budgets', 'goals', 'settings'];
+const DATA_STORES = ['accounts', 'transactions', 'budgets', 'goals', 'settings', 'cardPayments'];
+// Stores que já existiam em cada versão do schema (backup antigo não tem as novas).
+const STORES_BY_SCHEMA = {
+    1: ['accounts', 'transactions', 'budgets', 'goals', 'settings'],
+    2: DATA_STORES,
+};
+const storesForSchema = (version) => STORES_BY_SCHEMA[version] || DATA_STORES;
 
 export async function exportBackup() {
     const data = await withTransaction(DATA_STORES, 'readonly', async (tx) => {
@@ -170,7 +236,7 @@ export function validateBackup(backup) {
     if (typeof backup.schemaVersion !== 'number' || backup.schemaVersion > LATEST_VERSION) {
         throw new Error('Este backup foi criado por uma versão mais nova do Gafin. Atualize o app primeiro.');
     }
-    for (const name of DATA_STORES) {
+    for (const name of storesForSchema(backup.schemaVersion)) {
         if (!Array.isArray(backup.data[name])) throw new Error(`Backup incompleto (faltando "${name}").`);
     }
     return true;
@@ -179,13 +245,14 @@ export function validateBackup(backup) {
 /** Substitui todos os dados pelo conteúdo do backup, numa única transação (tudo ou nada). */
 export async function importBackup(backup) {
     validateBackup(backup);
-    // Importante: se algum dia houver backups de schemas antigos, converta aqui
-    // (backup.schemaVersion < LATEST_VERSION) antes de gravar.
+    // Backups de schemas antigos são convertidos aqui antes de gravar.
+    const data = { ...backup.data };
+    if (backup.schemaVersion < 2) data.accounts = data.accounts.map(upgradeAccountRecordV2);
     return withTransaction(DATA_STORES, 'readwrite', async (tx) => {
         for (const name of DATA_STORES) {
             const store = tx.objectStore(name);
             store.clear();
-            backup.data[name].forEach((row) => store.put(row));
+            (data[name] || []).forEach((row) => store.put(row));
         }
     });
 }

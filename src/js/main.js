@@ -3,7 +3,8 @@ import { initUI, navigateTo } from './ui.js';
 import { openDatabase, onDatabaseEvent, requestPersistentStorage, DatabaseTooNewError } from './db/database.js';
 import { fetchAllData, calculateAllBalances, getProfile, updateProfile, importBackup, validateBackup } from './db/repository.js';
 import { loadDashboardData } from './dashboard.js';
-import { initTransactions, loadTransactionsData, loadAccountsData, loadCardsData, loadPayablesData } from './transactions.js';
+import { initTransactions, loadTransactionsData, loadAccountsData, loadPayablesData } from './transactions.js';
+import { initCards, loadCardsData } from './cards.js';
 import { loadReportsData } from './reports.js';
 import { initProfile, applyProfileToUI } from './profile.js';
 import { initTools } from './tools.js';
@@ -18,6 +19,7 @@ const AppState = {
     transactions: [],
     budgets: [],
     goals: [],
+    cardPayments: [],
     currency: 'BRL',
 };
 
@@ -100,6 +102,7 @@ async function startApp(profile) {
 
     initUI(profile, loadPageData);
     initTransactions(profile, AppState.accounts, AppState.transactions, refreshAllData);
+    initCards(AppState.accounts, AppState.transactions, AppState.cardPayments, refreshAllData);
     initProfile(profile, {
         onCurrencyChange: (currency) => {
             AppState.currency = currency;
@@ -125,8 +128,9 @@ async function refreshAllData() {
     replaceContents(AppState.accounts, data.userAccounts || []);
     replaceContents(AppState.budgets, data.userBudgets || []);
     replaceContents(AppState.goals, data.userGoals || []);
+    replaceContents(AppState.cardPayments, data.userCardPayments || []);
 
-    calculateAllBalances(AppState.accounts, AppState.transactions);
+    calculateAllBalances(AppState.accounts, AppState.transactions, AppState.cardPayments);
 
     const activePageId = document.querySelector('.page:not(.hidden)')?.id;
     if (activePageId) loadPageData(activePageId.replace('-page', ''));
@@ -135,7 +139,7 @@ async function refreshAllData() {
 function loadPageData(pageName) {
     switch (pageName) {
         case 'dashboard':
-            loadDashboardData(AppState.accounts, AppState.transactions, AppState.budgets, AppState.currency);
+            loadDashboardData(AppState.accounts, AppState.transactions, AppState.budgets, AppState.currency, AppState.cardPayments);
             break;
         case 'transactions':
             loadTransactionsData(AppState.transactions, AppState.accounts, AppState.currency);
@@ -144,7 +148,7 @@ function loadPageData(pageName) {
             loadAccountsData(AppState.accounts, AppState.currency);
             break;
         case 'cards':
-            loadCardsData(AppState.accounts, AppState.transactions, AppState.currency);
+            loadCardsData(AppState.accounts, AppState.transactions, AppState.cardPayments, AppState.currency);
             break;
         case 'budgets':
             loadBudgetsData(AppState.budgets, AppState.transactions, AppState.currency);
