@@ -91,6 +91,14 @@ export const MIGRATIONS = [
             };
         },
     },
+    {
+        version: 3,
+        name: 'objetivos: aportes e retiradas',
+        up(db) {
+            const contributions = db.createObjectStore('goalContributions', { keyPath: 'id' });
+            contributions.createIndex('goalId', 'goalId');
+        },
+    },
 ];
 
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

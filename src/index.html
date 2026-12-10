@@ -25,6 +25,7 @@
     <link rel="stylesheet" href="css/dashboard.css">
     <link rel="stylesheet" href="css/pages/accounts.css">
     <link rel="stylesheet" href="css/pages/cards.css">
+    <link rel="stylesheet" href="css/pages/goals.css">
     <link rel="stylesheet" href="css/pages/budgets-goals.css">
     <link rel="stylesheet" href="css/pages/reports.css">
     <link rel="stylesheet" href="css/pages/tools.css">
@@ -276,8 +277,20 @@
                     <div class="actions-bar">
                         <button id="add-goal-btn" class="btn-primary"><i class="fas fa-plus"></i> Novo Objetivo</button>
                     </div>
+                    <div id="goals-summary" class="goals-summary"></div>
+                    <div class="goals-toolbar">
+                        <label for="goals-sort">Ordenar por
+                            <select id="goals-sort">
+                                <option value="prazo">Prazo</option>
+                                <option value="progresso">Progresso</option>
+                                <option value="prioridade">Prioridade</option>
+                                <option value="recentes">Mais recentes</option>
+                            </select>
+                        </label>
+                        <button id="goals-archived-toggle" type="button" class="btn-link hidden"></button>
+                    </div>
                     <div id="goals-list" class="goals-grid">
-                        <!-- Cards de objetivos serão inseridos aqui via JS -->
+                        <!-- Cards de objetivos inseridos via JS -->
                     </div>
                 </section>
 
@@ -711,34 +724,96 @@
     </div>
 
     <!-- Modal para Adicionar/Editar Objetivo -->
+    <!-- Modal: novo/editar objetivo -->
     <div id="goal-modal" class="modal-container hidden">
         <div class="modal-content">
             <button class="modal-close-btn">&times;</button>
             <h3 id="goal-modal-title">Novo Objetivo</h3>
             <div id="goal-message" class="form-message hidden"></div>
-            <form id="goal-form">
+            <form id="goal-form" novalidate>
                 <input type="hidden" id="goal-id">
                 <div class="form-group">
                     <label for="goal-name">Nome do Objetivo</label>
-                    <input type="text" id="goal-name" placeholder="Ex: Viagem de Férias" required>
+                    <input type="text" id="goal-name" placeholder="Ex: Viagem de Férias" maxlength="60" autocomplete="off">
                 </div>
                 <div class="form-group">
                     <label for="goal-target-amount">Valor Alvo</label>
-                    <input type="number" step="0.01" id="goal-target-amount" placeholder="R$ 0,00" required>
+                    <input type="number" step="0.01" min="0" inputmode="decimal" id="goal-target-amount" placeholder="R$ 0,00">
+                </div>
+                <div class="form-group">
+                    <label for="goal-deadline">Prazo (opcional)</label>
+                    <input type="date" id="goal-deadline">
+                    <small>Com prazo, o app calcula quanto guardar por mês e se você está no ritmo.</small>
+                </div>
+                <div class="form-group">
+                    <label for="goal-priority">Prioridade</label>
+                    <select id="goal-priority">
+                        <option value="alta">Alta</option>
+                        <option value="media" selected>Média</option>
+                        <option value="baixa">Baixa</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Ícone</label>
+                    <div id="goal-icon-picker" class="picker-row"></div>
+                    <input type="hidden" id="goal-icon">
+                </div>
+                <div class="form-group">
+                    <label>Cor</label>
+                    <div id="goal-color-picker" class="picker-row"></div>
+                    <input type="hidden" id="goal-color">
                 </div>
                 <div class="form-group">
                     <label for="goal-current-amount">Valor Inicial Guardado</label>
-                    <input type="number" step="0.01" id="goal-current-amount" placeholder="R$ 0,00">
+                    <input type="number" step="0.01" min="0" inputmode="decimal" id="goal-current-amount" placeholder="R$ 0,00">
+                    <small>O que você já tinha antes de começar. Depois, use "Guardar dinheiro" no card.</small>
                 </div>
                 <div class="form-group">
                     <label for="goal-linked-account">Vincular a uma Conta (Opcional)</label>
                     <select id="goal-linked-account">
-                        <option value="">Nenhuma (depósito manual)</option>
-                        <!-- Contas de poupança/investimento via JS -->
+                        <option value="">Nenhuma (aportes manuais)</option>
                     </select>
-                    <small>Se vincular, o saldo da conta será o valor guardado.</small>
+                    <small>Se vincular, o saldo da conta passa a ser o valor guardado (e os aportes manuais não são usados).</small>
                 </div>
                 <button type="submit" class="btn-primary">Salvar Objetivo</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: guardar / retirar dinheiro de um objetivo -->
+    <div id="goal-contribution-modal" class="modal-container hidden">
+        <div class="modal-content">
+            <button class="modal-close-btn">&times;</button>
+            <h3 id="contribution-title">Guardar dinheiro</h3>
+            <div id="contribution-message" class="form-message hidden"></div>
+            <form id="contribution-form" novalidate>
+                <input type="hidden" id="contribution-goal-id">
+                <div class="form-group">
+                    <div id="contribution-type-selector" class="segmented-control">
+                        <button type="button" class="sg-btn active" data-value="deposit">Guardar</button>
+                        <button type="button" class="sg-btn" data-value="withdraw">Retirar</button>
+                    </div>
+                    <input type="hidden" id="contribution-type" value="deposit">
+                </div>
+                <p id="contribution-info" class="payment-invoice-info"></p>
+                <div class="form-group">
+                    <label for="contribution-amount">Valor</label>
+                    <input type="number" step="0.01" min="0" inputmode="decimal" id="contribution-amount" placeholder="R$ 0,00">
+                </div>
+                <div class="form-group">
+                    <label for="contribution-date">Data</label>
+                    <input type="date" id="contribution-date">
+                </div>
+                <div class="form-group">
+                    <label id="contribution-account-label" for="contribution-account">Tirar da conta</label>
+                    <select id="contribution-account"></select>
+                    <small id="contribution-account-help">O valor sai do saldo da conta e passa a contar só no objetivo.</small>
+                </div>
+                <div class="form-group">
+                    <label for="contribution-note">Observação (opcional)</label>
+                    <input type="text" id="contribution-note" maxlength="80" placeholder="Ex: 13º salário" autocomplete="off">
+                </div>
+                <button type="submit" class="btn-primary">Confirmar</button>
             </form>
         </div>
     </div>

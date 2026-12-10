@@ -37,13 +37,14 @@ function hydrate(row) {
 // ---------- leitura ----------
 
 export async function fetchAllData() {
-    return withTransaction(['accounts', 'transactions', 'budgets', 'goals', 'cardPayments'], 'readonly', async (tx) => {
-        const [accounts, transactions, budgets, goals, cardPayments] = await Promise.all([
+    return withTransaction(['accounts', 'transactions', 'budgets', 'goals', 'cardPayments', 'goalContributions'], 'readonly', async (tx) => {
+        const [accounts, transactions, budgets, goals, cardPayments, goalContributions] = await Promise.all([
             reqToPromise(tx.objectStore('accounts').getAll()),
             reqToPromise(tx.objectStore('transactions').getAll()),
             reqToPromise(tx.objectStore('budgets').getAll()),
             reqToPromise(tx.objectStore('goals').getAll()),
             reqToPromise(tx.objectStore('cardPayments').getAll()),
+            reqToPromise(tx.objectStore('goalContributions').getAll()),
         ]);
         return {
             userAccounts: accounts,
@@ -51,6 +52,7 @@ export async function fetchAllData() {
             userBudgets: budgets,
             userGoals: goals,
             userCardPayments: cardPayments.map(hydrate),
+            userGoalContributions: goalContributions.map(hydrate),
         };
     });
 }
@@ -86,7 +88,18 @@ export const saveGoal = (data, docId) => saveRecord('goals', data, docId);
 
 export const deleteTransaction = (docId) => deleteRecord('transactions', docId);
 export const deleteBudget = (docId) => deleteRecord('budgets', docId);
-export const deleteGoal = (docId) => deleteRecord('goals', docId);
+/** Exclui o objetivo e seus aportes (o dinheiro que saiu de contas volta para o saldo delas). */
+export async function deleteGoal(goalId) {
+    return withTransaction(['goals', 'goalContributions'], 'readwrite', async (tx) => {
+        const store = tx.objectStore('goalContributions');
+        const keys = await reqToPromise(store.index('goalId').getAllKeys(goalId));
+        keys.forEach((key) => store.delete(key));
+        tx.objectStore('goals').delete(goalId);
+    });
+}
+
+export const saveGoalContribution = (data, docId) => saveRecord('goalContributions', data, docId);
+export const deleteGoalContribution = (docId) => deleteRecord('goalContributions', docId);
 
 // ---------- cartões de crédito ----------
 
@@ -127,12 +140,12 @@ export async function deleteTransactionsBatch(ids) {
 /**
  * Exclui a conta/cartão e, na mesma transação, o que depende dela:
  *  - suas transações e (se for cartão) seus pagamentos de fatura;
- *  - metas vinculadas ficam sem vínculo;
+ *  - metas vinculadas ficam sem vínculo e aportes que saíram da conta perdem a origem (valem no objetivo);
  *  - pagamentos de fatura que saíram desta conta continuam valendo para a fatura,
  *    só perdem o vínculo com a conta (guardamos o nome para o histórico).
  */
 export async function deleteAccount(accountId) {
-    return withTransaction(['accounts', 'transactions', 'goals', 'cardPayments'], 'readwrite', async (tx) => {
+    return withTransaction(['accounts', 'transactions', 'goals', 'cardPayments', 'goalContributions'], 'readwrite', async (tx) => {
         const accountsStore = tx.objectStore('accounts');
         const account = await reqToPromise(accountsStore.get(accountId));
 
@@ -153,6 +166,11 @@ export async function deleteAccount(accountId) {
             payments.filter((p) => p.fromAccountId === accountId)
                 .forEach((p) => paymentsStore.put({ ...p, fromAccountId: null }));
         }
+
+        const contribStore = tx.objectStore('goalContributions');
+        const contributions = await reqToPromise(contribStore.getAll());
+        contributions.filter((c) => c.accountId === accountId)
+            .forEach((c) => contribStore.put({ ...c, accountId: null }));
 
         accountsStore.delete(accountId);
     });
@@ -179,7 +197,7 @@ export async function updateProfile(patch) {
 
 // ---------- saldos (lógica original, sem alterações) ----------
 
-export function calculateAllBalances(userAccounts, userTransactions, cardPayments = []) {
+export function calculateAllBalances(userAccounts, userTransactions, cardPayments = [], goalContributions = []) {
     userAccounts.forEach((account) => {
         if (account.type === 'cartao_credito') {
             account.currentBalance = 0;
@@ -195,6 +213,10 @@ export function calculateAllBalances(userAccounts, userTransactions, cardPayment
             cardPayments
                 .filter((p) => p.fromAccountId === account.id)
                 .forEach((p) => { currentBalance -= p.amount; });
+            // Aportes em objetivos saem do saldo da conta de origem (retiradas devolvem: valor negativo)
+            goalContributions
+                .filter((c) => c.accountId === account.id)
+                .forEach((c) => { currentBalance -= c.amount; });
             account.currentBalance = currentBalance;
         }
     });
@@ -204,11 +226,12 @@ export function calculateAllBalances(userAccounts, userTransactions, cardPayment
 // ---------- backup / restauração ----------
 
 const BACKUP_FORMAT = 'gafin-backup';
-const DATA_STORES = ['accounts', 'transactions', 'budgets', 'goals', 'settings', 'cardPayments'];
+const DATA_STORES = ['accounts', 'transactions', 'budgets', 'goals', 'settings', 'cardPayments', 'goalContributions'];
 // Stores que já existiam em cada versão do schema (backup antigo não tem as novas).
 const STORES_BY_SCHEMA = {
     1: ['accounts', 'transactions', 'budgets', 'goals', 'settings'],
-    2: DATA_STORES,
+    2: ['accounts', 'transactions', 'budgets', 'goals', 'settings', 'cardPayments'],
+    3: DATA_STORES,
 };
 const storesForSchema = (version) => STORES_BY_SCHEMA[version] || DATA_STORES;
 

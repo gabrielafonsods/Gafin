@@ -49,6 +49,14 @@ Testar no PC: `npm run dev` → http://localhost:8080 (refaz o build ao salvar a
 - Pagamentos de fatura podem ser parciais e ficam registrados em `cardPayments` (não contam como despesa nos relatórios; só reduzem o saldo da conta de origem).
 - Regras de fatura: `src/js/cards-logic.js` (funções puras). Tela: `src/js/cards.js`.
 
+## Objetivos
+
+- Cada objetivo tem nome, valor alvo, prazo opcional, prioridade, ícone e cor. Dá para editar, arquivar e excluir.
+- **Guardar dinheiro / Retirar:** cada aporte entra no histórico; opcionalmente sai do saldo de uma conta (e a retirada devolve). Excluir o objetivo devolve às contas o que saiu delas.
+- **Objetivo vinculado a uma conta** (poupança/investimento) acompanha o saldo da conta; nesse caso não há aportes manuais.
+- **Prazo:** o app calcula quanto guardar por mês e se você está no ritmo (conta a partir do dia em que o prazo foi definido) e estima a data de conclusão pelo seu ritmo real.
+- Regras: `src/js/goals-logic.js` (funções puras). Tela: `src/js/goals.js`.
+
 ## Estrutura
 
 ```
@@ -58,9 +66,11 @@ scripts/dev-server.mjs         servidor local (npm run dev)
 src/index.html
 src/manifest.webmanifest
 src/sw.js                      modelo do Service Worker (carimbado no build)
-src/js/db/                     IndexedDB: migrations (v1 inicial, v2 cartões), abertura, repositório
+src/js/db/                     IndexedDB: migrations (v1 inicial, v2 cartões, v3 objetivos), abertura, repositório
 src/js/cards-logic.js          regras de fatura/parcelas/limite (puras)
 src/js/cards.js                tela de cartões
+src/js/goals-logic.js          regras de objetivos (puras)
+src/js/goals.js                tela de objetivos
 src/js/pwa/                    registro do SW + aviso de atualização
 src/js/*.js                    telas do app (do projeto original)
 src/vendor/                    Chart.js, Font Awesome e Poppins locais (offline)

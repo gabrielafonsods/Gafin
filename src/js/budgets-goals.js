@@ -1,5 +1,5 @@
 import { formatCurrency } from './utils.js';
-import { saveBudget, deleteBudget, saveGoal, deleteGoal } from './db/repository.js';
+import { saveBudget, deleteBudget } from './db/repository.js';
 import { currentMonthKey } from './db/timestamp.js';
 import { openModal, closeModal, showMessage } from './ui.js';
 
@@ -14,10 +14,6 @@ export function initBudgetsAndGoals(user, accounts, onUpdate) {
     document.getElementById('add-budget-btn')?.addEventListener('click', openNewBudgetModal);
     document.getElementById('budget-form')?.addEventListener('submit', handleBudgetFormSubmit);
     document.getElementById('budgets-list')?.addEventListener('click', handleBudgetListClick);
-
-    document.getElementById('add-goal-btn')?.addEventListener('click', openNewGoalModal);
-    document.getElementById('goal-form')?.addEventListener('submit', handleGoalFormSubmit);
-    document.getElementById('goals-list')?.addEventListener('click', handleGoalListClick);
 }
 
 // --- LÓGICA DE ORÇAMENTOS ---
@@ -116,105 +112,6 @@ async function handleBudgetListClick(e) {
             } catch (error) {
                 console.error("Erro ao excluir orçamento:", error);
                 alert('Não foi possível excluir o orçamento. Tente novamente.');
-            }
-        }
-    }
-}
-
-// --- LÓGICA DE METAS ---
-
-export function loadGoalsData(userGoals, userAccounts, currency) {
-    const goalsList = document.getElementById('goals-list');
-    if (!goalsList) return;
-
-    goalsList.innerHTML = '';
-
-    if (!userGoals || userGoals.length === 0) {
-        goalsList.innerHTML = '<div class="empty-state"><p>Nenhum objetivo financeiro definido. Crie um para começar a planejar seu futuro!</p></div>';
-        return;
-    }
-
-    userGoals.forEach(goal => {
-        const linkedAccount = goal.linkedAccountId ? userAccounts.find(a => a.id === goal.linkedAccountId) : null;
-        const currentAmount = linkedAccount ? linkedAccount.currentBalance : goal.currentAmount;
-        const progress = Math.min((currentAmount / goal.targetAmount) * 100, 100);
-
-        const card = document.createElement('div');
-        card.className = 'goal-card';
-        card.innerHTML = `
-            <div class="goal-card-header">
-                <h3>${goal.name}</h3>
-                <button class="btn-action delete-goal-btn" data-id="${goal.id}" title="Excluir Objetivo"><i class="fas fa-trash-alt"></i></button>
-            </div>
-            <div class="goal-card-body">
-                <div class="progress-bar-container">
-                    <div class="progress-bar" style="width: ${progress}%;"></div>
-                </div>
-                <div class="goal-values">
-                    <span class="current">Alcançado: ${formatCurrency(currentAmount, currency)}</span>
-                    <span class="target">Meta: ${formatCurrency(goal.targetAmount, currency)}</span>
-                </div>
-                <p class="goal-progress-percent"> ${progress.toFixed(1)}% completo</p>
-                ${linkedAccount ? `<small class="linked-account-info"><i class="fas fa-link"></i> Vinculado à conta: ${linkedAccount.name}</small>` : ''}
-            </div>
-        `;
-        goalsList.appendChild(card);
-    });
-}
-
-function openNewGoalModal() {
-    const form = document.getElementById('goal-form');
-    form.reset();
-    form['goal-id'].value = '';
-    document.getElementById('goal-modal-title').textContent = 'Novo Objetivo';
-    
-    const select = form['goal-linked-account'];
-    select.innerHTML = '<option value="">Nenhuma (depósito manual)</option>';
-    userAccounts.filter(acc => acc.type === 'poupanca' || acc.type === 'investimento').forEach(acc => {
-        select.innerHTML += `<option value="${acc.id}">${acc.name}</option>`;
-    });
-
-    openModal('goal-modal');
-}
-
-async function handleGoalFormSubmit(e) {
-    e.preventDefault();
-    const form = e.target;
-    const targetAmount = parseFloat(form['goal-target-amount'].value);
-
-    if (isNaN(targetAmount) || targetAmount <= 0) {
-        showMessage('goal-message', 'O valor da meta deve ser um número maior que zero.', 'error');
-        return;
-    }
-
-    const data = {
-        name: form['goal-name'].value,
-        targetAmount: targetAmount,
-        currentAmount: parseFloat(form['goal-current-amount'].value) || 0,
-        linkedAccountId: form['goal-linked-account'].value || null
-    };
-
-    try {
-        await saveGoal(data, form['goal-id'].value || null);
-        closeModal('goal-modal');
-        onUpdateCallback();
-    } catch (error) {
-        console.error("Erro ao salvar meta:", error);
-        showMessage('goal-message', 'Não foi possível salvar a meta. Tente novamente.', 'error');
-    }
-}
-
-async function handleGoalListClick(e) {
-    const deleteButton = e.target.closest('.delete-goal-btn');
-    if (deleteButton) {
-        const id = deleteButton.dataset.id;
-        if (confirm('Tem certeza que deseja excluir este objetivo?')) {
-            try {
-                await deleteGoal(id);
-                onUpdateCallback();
-            } catch (error) {
-                console.error("Erro ao excluir meta:", error);
-                alert('Não foi possível excluir a meta. Tente novamente.');
             }
         }
     }

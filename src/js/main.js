@@ -8,7 +8,8 @@ import { initCards, loadCardsData } from './cards.js';
 import { loadReportsData } from './reports.js';
 import { initProfile, applyProfileToUI } from './profile.js';
 import { initTools } from './tools.js';
-import { initBudgetsAndGoals, loadBudgetsData, loadGoalsData } from './budgets-goals.js';
+import { initBudgetsAndGoals, loadBudgetsData } from './budgets-goals.js';
+import { initGoals, loadGoalsData } from './goals.js';
 
 // --- Estado Global da Aplicação ---
 // Os arrays são mantidos SEMPRE os mesmos objetos (esvaziados e preenchidos de novo),
@@ -20,6 +21,7 @@ const AppState = {
     budgets: [],
     goals: [],
     cardPayments: [],
+    goalContributions: [],
     currency: 'BRL',
 };
 
@@ -117,6 +119,7 @@ async function startApp(profile) {
     });
     initTools(AppState.transactions);
     initBudgetsAndGoals(profile, AppState.accounts, refreshAllData);
+    initGoals(AppState.goals, AppState.accounts, AppState.goalContributions, refreshAllData);
 
     navigateTo(localStorage.getItem('lastVisitedPage') || 'dashboard');
 }
@@ -129,8 +132,9 @@ async function refreshAllData() {
     replaceContents(AppState.budgets, data.userBudgets || []);
     replaceContents(AppState.goals, data.userGoals || []);
     replaceContents(AppState.cardPayments, data.userCardPayments || []);
+    replaceContents(AppState.goalContributions, data.userGoalContributions || []);
 
-    calculateAllBalances(AppState.accounts, AppState.transactions, AppState.cardPayments);
+    calculateAllBalances(AppState.accounts, AppState.transactions, AppState.cardPayments, AppState.goalContributions);
 
     const activePageId = document.querySelector('.page:not(.hidden)')?.id;
     if (activePageId) loadPageData(activePageId.replace('-page', ''));
@@ -154,7 +158,7 @@ function loadPageData(pageName) {
             loadBudgetsData(AppState.budgets, AppState.transactions, AppState.currency);
             break;
         case 'goals':
-            loadGoalsData(AppState.goals, AppState.accounts, AppState.currency);
+            loadGoalsData(AppState.goals, AppState.accounts, AppState.goalContributions, AppState.currency);
             break;
         case 'reports':
             loadReportsData(AppState.transactions, AppState.accounts, AppState.currency);
