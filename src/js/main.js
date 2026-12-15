@@ -3,8 +3,9 @@ import { initUI, navigateTo } from './ui.js';
 import { openDatabase, onDatabaseEvent, requestPersistentStorage, DatabaseTooNewError } from './db/database.js';
 import { fetchAllData, calculateAllBalances, getProfile, updateProfile, importBackup, validateBackup } from './db/repository.js';
 import { loadDashboardData } from './dashboard.js';
-import { initTransactions, loadTransactionsData, loadAccountsData, loadPayablesData } from './transactions.js';
+import { initTransactions, loadTransactionsData, loadAccountsData } from './transactions.js';
 import { initCards, loadCardsData } from './cards.js';
+import { initPayables, loadPayablesData, updatePayablesBadge } from './payables.js';
 import { loadReportsData } from './reports.js';
 import { initProfile, applyProfileToUI } from './profile.js';
 import { initTools } from './tools.js';
@@ -105,6 +106,7 @@ async function startApp(profile) {
     initUI(profile, loadPageData);
     initTransactions(profile, AppState.accounts, AppState.transactions, refreshAllData);
     initCards(AppState.accounts, AppState.transactions, AppState.cardPayments, refreshAllData);
+    initPayables(AppState.accounts, AppState.transactions, AppState.cardPayments, refreshAllData);
     initProfile(profile, {
         onCurrencyChange: (currency) => {
             AppState.currency = currency;
@@ -135,6 +137,7 @@ async function refreshAllData() {
     replaceContents(AppState.goalContributions, data.userGoalContributions || []);
 
     calculateAllBalances(AppState.accounts, AppState.transactions, AppState.cardPayments, AppState.goalContributions);
+    updatePayablesBadge(AppState.accounts, AppState.transactions, AppState.cardPayments);
 
     const activePageId = document.querySelector('.page:not(.hidden)')?.id;
     if (activePageId) loadPageData(activePageId.replace('-page', ''));
@@ -164,7 +167,7 @@ function loadPageData(pageName) {
             loadReportsData(AppState.transactions, AppState.accounts, AppState.currency);
             break;
         case 'payables':
-            loadPayablesData(AppState.transactions, AppState.currency);
+            loadPayablesData(AppState.accounts, AppState.transactions, AppState.cardPayments, AppState.currency);
             break;
     }
 }

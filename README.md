@@ -57,6 +57,14 @@ Testar no PC: `npm run dev` → http://localhost:8080 (refaz o build ao salvar a
 - **Prazo:** o app calcula quanto guardar por mês e se você está no ritmo (conta a partir do dia em que o prazo foi definido) e estima a data de conclusão pelo seu ritmo real.
 - Regras: `src/js/goals-logic.js` (funções puras). Tela: `src/js/goals.js`.
 
+## Contas a Pagar/Receber
+
+- Uma conta a pagar/receber é uma transação com `isPaid: false` (vencimento = data da transação). Cadastre em **Contas a Pagar → Nova conta**, com repetição mensal opcional (2 a 60 vezes).
+- A tela mostra vencidas, hoje, 7 dias, 30 dias, depois e pagas, mais um resumo no topo e um selo no menu com o que está vencido ou vence hoje.
+- **Faturas de cartão entram na lista** pelo valor que falta pagar; "Pagar fatura" abre o mesmo pagamento da tela Cartões.
+- Conta pendente **não mexe no saldo**: o saldo só muda quando a conta é paga/recebida (e volta se o pagamento for desfeito).
+- Regras: `src/js/payables-logic.js` (funções puras). Tela: `src/js/payables.js`.
+
 ## Estrutura
 
 ```
@@ -71,6 +79,8 @@ src/js/cards-logic.js          regras de fatura/parcelas/limite (puras)
 src/js/cards.js                tela de cartões
 src/js/goals-logic.js          regras de objetivos (puras)
 src/js/goals.js                tela de objetivos
+src/js/payables-logic.js       regras de contas a pagar/receber (puras)
+src/js/payables.js             tela de contas a pagar/receber
 src/js/pwa/                    registro do SW + aviso de atualização
 src/js/*.js                    telas do app (do projeto original)
 src/vendor/                    Chart.js, Font Awesome e Poppins locais (offline)

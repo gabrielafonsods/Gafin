@@ -204,7 +204,7 @@ export function calculateAllBalances(userAccounts, userTransactions, cardPayment
         } else {
             let currentBalance = account.initialBalance || 0;
             userTransactions
-                .filter((t) => t.accountId === account.id)
+                .filter((t) => t.accountId === account.id && t.isPaid !== false)   // pendente (conta a pagar/receber) só muda o saldo quando é paga
                 .forEach((t) => {
                     if (t.type === 'receita') currentBalance += t.amount;
                     else if (t.type === 'despesa') currentBalance -= t.amount;

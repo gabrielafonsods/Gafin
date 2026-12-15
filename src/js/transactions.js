@@ -24,7 +24,6 @@ export function initTransactions(user, accounts, transactions, onUpdate) {
     document.getElementById('accounts-list')?.addEventListener('click', handleAccountActions);
     document.getElementById('export-excel-btn')?.addEventListener('click', exportToExcel);
     document.getElementById('export-pdf-btn')?.addEventListener('click', exportToPDF);
-    document.getElementById('payables-page')?.addEventListener('click', handlePayableActions);
     document.querySelector('#transactions-table tbody')?.addEventListener('click', handleTransactionActions);
     document.getElementById('transaction-type-selector')?.addEventListener('click', handleTypeSelector);
     document.getElementById('category-chips')?.addEventListener('click', handleCategoryChipClick);
@@ -345,97 +344,7 @@ async function handleAccountActions(e) {
     }
 }
 
-async function handlePayableActions(e) {
-    if (!e.target.classList.contains('pay-payable-btn')) return;
-    const transactionId = e.target.dataset.id;
-    if (!transactionId) return;
 
-    try {
-        const transaction = userTransactions.find(t => t.id === transactionId);
-        if (transaction) {
-            const updatedTransactionData = { ...transaction, isPaid: true };
-            await saveTransaction(updatedTransactionData, transactionId);
-            onUpdateCallback();
-        }
-    } catch (error) {
-        console.error("Error marking transaction as paid:", error);
-        alert("Erro ao marcar a conta como paga.");
-    }
-}
-
-export function loadPayablesData() {
-    const unpaidTransactions = userTransactions.filter(t => !t.isPaid && t.type === 'despesa');
-
-    const lists = {
-        overdue: document.getElementById('payables-overdue-list'),
-        today: document.getElementById('payables-today-list'),
-        next7: document.getElementById('payables-next7-list'),
-        next30: document.getElementById('payables-next30-list'),
-    };
-
-    // Clear existing lists
-    for (const key in lists) {
-        if (lists[key]) lists[key].innerHTML = '';
-    }
-
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const oneDay = 24 * 60 * 60 * 1000;
-
-    const categories = {
-        overdue: [],
-        today: [],
-        next7: [],
-        next30: []
-    };
-
-    unpaidTransactions.forEach(t => {
-        const dueDate = t.date.toDate();
-        const diffTime = dueDate.getTime() - today.getTime();
-        const diffDays = Math.ceil(diffTime / oneDay);
-
-        if (diffDays < 0) {
-            categories.overdue.push(t);
-        } else if (diffDays === 0) {
-            categories.today.push(t);
-        } else if (diffDays > 0 && diffDays < 7) {
-            categories.next7.push(t);
-        } else if (diffDays >= 7 && diffDays <= 30) {
-            categories.next30.push(t);
-        }
-    });
-
-    const renderList = (element, transactions) => {
-        if (!element) return;
-        if (transactions.length === 0) {
-            element.innerHTML = '<li class="empty-state-small">Nenhuma conta encontrada.</li>';
-            return;
-        }
-        // Sort transactions by date
-        transactions.sort((a, b) => a.date.seconds - b.date.seconds);
-
-        transactions.forEach(t => {
-            const li = document.createElement('li');
-            li.className = 'payable-item';
-            li.innerHTML = `
-                <div class="payable-info">
-                    <span class="payable-desc">${t.description}</span>
-                    <span class="payable-date">Venc: ${t.date.toDate().toLocaleDateString('pt-BR')}</span>
-                </div>
-                <div class="payable-action">
-                    <span class="payable-amount">${formatCurrency(t.amount)}</span>
-                    <button class="pay-payable-btn" data-id="${t.id}">Marcar como Pago</button>
-                </div>
-            `;
-            element.appendChild(li);
-        });
-    };
-
-    renderList(lists.overdue, categories.overdue);
-    renderList(lists.today, categories.today);
-    renderList(lists.next7, categories.next7);
-    renderList(lists.next30, categories.next30);
-}
 
 function populateAccountOptions(selectElement) {
     if (!selectElement) return;

@@ -26,6 +26,7 @@
     <link rel="stylesheet" href="css/pages/accounts.css">
     <link rel="stylesheet" href="css/pages/cards.css">
     <link rel="stylesheet" href="css/pages/goals.css">
+    <link rel="stylesheet" href="css/pages/payables.css">
     <link rel="stylesheet" href="css/pages/budgets-goals.css">
     <link rel="stylesheet" href="css/pages/reports.css">
     <link rel="stylesheet" href="css/pages/tools.css">
@@ -553,24 +554,13 @@
                 <!-- Seção de Contas a Pagar -->
                 <section id="payables-page" class="page hidden">
                     <h2>Contas a Pagar/Receber</h2>
-                    <div class="tabs payables-tabs">
-                        <button class="tab-btn active" data-tab="overdue">Vencidas</button>
-                        <button class="tab-btn" data-tab="today">Vencendo Hoje</button>
-                        <button class="tab-btn" data-tab="next7">Próximos 7 Dias</button>
-                        <button class="tab-btn" data-tab="next30">Próximos 30 Dias</button>
+                    <div class="actions-bar">
+                        <p>Contas, boletos, faturas de cartão e recebimentos com vencimento.</p>
+                        <button id="add-bill-btn" class="btn-primary"><i class="fas fa-plus"></i> Nova conta</button>
                     </div>
-                    <div class="tab-content" id="overdue-tab">
-                        <ul id="payables-overdue-list" class="payables-list"></ul>
-                    </div>
-                    <div class="tab-content hidden" id="today-tab">
-                        <ul id="payables-today-list" class="payables-list"></ul>
-                    </div>
-                    <div class="tab-content hidden" id="next7-tab">
-                        <ul id="payables-next7-list" class="payables-list"></ul>
-                    </div>
-                    <div class="tab-content hidden" id="next30-tab">
-                        <ul id="payables-next30-list" class="payables-list"></ul>
-                    </div>
+                    <div id="payables-summary" class="goals-summary"></div>
+                    <div id="payables-tabs" class="pay-tabs" role="tablist"></div>
+                    <div id="payables-list" class="pay-panel"></div>
                 </section>
             </main>
         </div>
@@ -909,6 +899,90 @@
                     <small>O valor sai do saldo da conta escolhida.</small>
                 </div>
                 <button type="submit" class="btn-primary">Confirmar pagamento</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: nova/editar conta a pagar ou receber -->
+    <div id="bill-modal" class="modal-container hidden">
+        <div class="modal-content">
+            <button class="modal-close-btn">&times;</button>
+            <h3 id="bill-modal-title">Nova conta</h3>
+            <div id="bill-message" class="form-message hidden"></div>
+            <form id="bill-form" novalidate>
+                <input type="hidden" id="bill-id">
+                <div class="form-group">
+                    <div id="bill-type-selector" class="segmented-control">
+                        <button type="button" class="sg-btn active" data-value="despesa">A pagar</button>
+                        <button type="button" class="sg-btn" data-value="receita">A receber</button>
+                    </div>
+                    <input type="hidden" id="bill-type" value="despesa">
+                </div>
+                <div class="form-group">
+                    <label for="bill-description">Descrição</label>
+                    <input type="text" id="bill-description" placeholder="Ex: Aluguel, Internet, Salário" maxlength="80" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label for="bill-amount">Valor</label>
+                    <input type="number" step="0.01" min="0" inputmode="decimal" id="bill-amount" placeholder="R$ 0,00">
+                </div>
+                <div class="form-group">
+                    <label for="bill-due">Vencimento</label>
+                    <input type="date" id="bill-due">
+                </div>
+                <div class="form-group">
+                    <label for="bill-category">Categoria</label>
+                    <input type="text" id="bill-category" list="common-categories" placeholder="Ex: Moradia" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label id="bill-account-label" for="bill-account">Pagar com a conta</label>
+                    <select id="bill-account"></select>
+                </div>
+                <div id="bill-repeat-group">
+                    <div class="form-group">
+                        <label for="bill-repeat">Repetição</label>
+                        <select id="bill-repeat">
+                            <option value="none">Não repete</option>
+                            <option value="monthly">Todo mês</option>
+                        </select>
+                    </div>
+                    <div id="bill-repeat-count-group" class="form-group hidden">
+                        <label for="bill-repeat-count">Quantas vezes (no total)</label>
+                        <input type="number" min="2" max="60" inputmode="numeric" id="bill-repeat-count" value="12">
+                    </div>
+                    <div id="bill-preview" class="purchase-preview"></div>
+                </div>
+                <div id="bill-apply-future-group" class="form-group hidden">
+                    <label class="checkbox-label"><input type="checkbox" id="bill-apply-future"> Aplicar descrição, valor, categoria e conta às próximas em aberto</label>
+                </div>
+                <button type="submit" class="btn-primary">Salvar</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: pagar / receber uma conta -->
+    <div id="bill-pay-modal" class="modal-container hidden">
+        <div class="modal-content">
+            <button class="modal-close-btn">&times;</button>
+            <h3 id="bill-pay-title">Pagar conta</h3>
+            <div id="bill-pay-message" class="form-message hidden"></div>
+            <form id="bill-pay-form" novalidate>
+                <input type="hidden" id="bill-pay-id">
+                <p id="bill-pay-info" class="payment-invoice-info"></p>
+                <div class="form-group">
+                    <label id="bill-pay-amount-label" for="bill-pay-amount">Valor pago</label>
+                    <input type="number" step="0.01" min="0" inputmode="decimal" id="bill-pay-amount" placeholder="R$ 0,00">
+                    <small>Pagou com juros ou desconto? Ajuste o valor.</small>
+                </div>
+                <div class="form-group">
+                    <label for="bill-pay-date">Data</label>
+                    <input type="date" id="bill-pay-date">
+                </div>
+                <div class="form-group">
+                    <label id="bill-pay-account-label" for="bill-pay-account">Pagar com a conta</label>
+                    <select id="bill-pay-account"></select>
+                </div>
+                <button type="submit" class="btn-primary" id="bill-pay-submit">Confirmar pagamento</button>
             </form>
         </div>
     </div>

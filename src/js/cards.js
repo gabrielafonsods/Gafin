@@ -74,6 +74,14 @@ export function initCards(accounts, transactions, payments, onUpdate) {
     $('payment-fill-remaining')?.addEventListener('click', fillRemaining);
 }
 
+/** Abre o pagamento de uma fatura a partir de outra tela (ex.: Contas a Pagar). */
+export function openInvoicePayment(cardId, invoiceKey, currency) {
+    const card = getCard(cardId);
+    if (!card) return;
+    if (currency) state.currency = currency;
+    openPaymentModal(card, summaryOf(card).invoice(invoiceKey));
+}
+
 /** Chamado pelo main.js sempre que os dados mudam ou a página abre. */
 export function loadCardsData(accounts, transactions, payments, currency) {
     state.accounts = accounts;
