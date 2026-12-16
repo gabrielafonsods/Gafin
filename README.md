@@ -27,10 +27,17 @@ Testar no PC: `npm run dev` → http://localhost:8080 (refaz o build ao salvar a
 | Peça | O que faz |
 |---|---|
 | `scripts/build.mjs` | Copia `src/` para `dist/`, calcula o SHA-256 de cada arquivo e grava essa lista + um `BUILD_ID` dentro do `sw.js`. O `BUILD_ID` vem do conteúdo: se nada mudou, o `sw.js` fica idêntico e ninguém recebe aviso. |
-| `src/sw.js` | Guarda todos os arquivos do app em um cache **por versão** (`gafin-app-<BUILD_ID>`). Baixa ignorando o cache HTTP do GitHub Pages (que segura arquivos por 10 min) e confere o hash; se algo vier errado, a instalação falha e a versão antiga continua funcionando. **Não ativa sozinho**: espera o usuário aceitar. |
-| `src/js/pwa/update-manager.js` | Registra o SW com `updateViaCache: 'none'` e procura versão nova ao abrir, ao voltar ao primeiro plano (o iOS quase nunca "reabre" o app, só retoma), ao voltar a internet e a cada 30 min. |
+| `src/sw.js` | Guarda os arquivos do app em um cache **por versão** (`gafin-app-<BUILD_ID>`). Baixa ignorando o cache HTTP do GitHub Pages (que segura arquivos por 10 min), com **tempo-limite de 25 s por arquivo, até 3 tentativas e no máximo 6 downloads ao mesmo tempo**, e confere o hash. Se um arquivo do **código** (html/js/css) não baixar, a instalação falha e a versão antiga segue funcionando; arquivos **opcionais** (imagens, fontes) que falharem só viram aviso e são buscados quando usados. Grava um relatório do que deu errado (`gafin-diag`). **Não ativa sozinho**: espera o usuário aceitar. |
+| `src/js/pwa/update-manager.js` | Registra o SW com `updateViaCache: 'none'` e procura versão nova ao abrir, ao voltar ao primeiro plano (o iOS quase nunca "reabre" o app, só retoma), ao voltar a internet e a cada 30 min. Acompanha a instalação até o fim (pronta, falhou ou demorou demais), inclusive uma que começou antes da página abrir. |
 | `src/js/pwa/boot.js` + `update-ui.js` | Mostram o aviso. Ficam **fora** do `main.js` de propósito: se uma versão com bug quebrar o app, o aviso ainda aparece e entrega a correção. |
-| Perfil → Aplicativo e Backup | Mostra a versão instalada e tem o botão "Verificar atualizações". |
+| Perfil → Aplicativo e Backup | Mostra a versão instalada, o botão "Verificar atualizações" (com o motivo se a atualização falhar) e o botão **"Reparar aplicativo"**. |
+
+## Se a atualização travar no iPhone
+
+1. Deixe o app aberto, com a tela ligada, boa conexão e **sem Modo de Baixa Energia**, e toque em Perfil → Verificar atualizações.
+2. Se aparecer uma falha, ela diz o arquivo e o motivo (anote e me mande).
+3. Toque em **Reparar aplicativo**: descarta a instalação travada e instala a versão mais recente agora. Não apaga dados.
+4. Último recurso (apaga os dados locais do app, **faça backup antes**): Perfil → Exportar backup, remover o ícone da Tela de Início, adicionar de novo pelo Safari e Perfil → Restaurar backup.
 
 ## Garantias para os dados
 

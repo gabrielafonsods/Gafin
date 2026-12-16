@@ -39,6 +39,8 @@ export async function initProfile(profile, callbacks = {}) {
 
     document.getElementById('check-update-btn')?.addEventListener('click', handleCheckUpdate);
     showInstalledVersion();
+    showLastUpdateProblem();
+    document.getElementById('repair-app-btn')?.addEventListener('click', handleRepair);
 
     document.getElementById('delete-account-btn')?.addEventListener('click', openDeleteModal);
     document.getElementById('cancel-delete-btn')?.addEventListener('click', () => closeModal('delete-account-modal'));
@@ -179,23 +181,75 @@ async function showInstalledVersion() {
     el.textContent = info?.buildId || 'não instalado como app (sem cache offline)';
 }
 
+const UPDATE_ERROR_HINT = ' Tente de novo com a tela ligada e uma boa conexão. Se continuar, toque em "Reparar aplicativo" (seus dados não são apagados).';
+
+function describeFailure(report) {
+    const first = report && report.failed && report.failed[0];
+    return first ? ` Arquivo: ${first.url} — ${first.reason}.` : '';
+}
+
 async function handleCheckUpdate() {
     const status = document.getElementById('app-update-status');
+    const detail = document.getElementById('app-update-detail');
     const pwa = window.GafinPWA;
+    detail.textContent = '';
     if (!pwa || !pwa.supported) {
         status.textContent = 'Este navegador não suporta atualização automática.';
         return;
     }
     status.textContent = 'Verificando…';
     const result = await pwa.checkForUpdates({ force: true, manual: true });
-    const messages = {
-        'update-ready': 'Há uma nova versão pronta para instalar.',
-        'installing': 'Baixando a nova versão… o aviso aparece em instantes.',
-        'up-to-date': 'Você já está na versão mais recente.',
-        'error': 'Não foi possível verificar agora (sem internet?).',
-    };
-    status.textContent = messages[result] || 'Verificação concluída.';
+
+    if (result === 'installing') {
+        status.textContent = 'Baixando a nova versão… (mantenha o app aberto e a tela ligada)';
+        const outcome = await pwa.waitForInstall(60000);
+        if (outcome.state === 'ready') status.textContent = 'Nova versão pronta! Toque em "Atualizar" no aviso.';
+        else if (outcome.state === 'failed') {
+            status.textContent = 'Não foi possível baixar a nova versão.';
+            detail.textContent = describeFailure(outcome.report) + UPDATE_ERROR_HINT;
+        } else if (outcome.state === 'timeout') {
+            status.textContent = 'A atualização está demorando mais que o normal.';
+            detail.textContent = UPDATE_ERROR_HINT.trim();
+        } else status.textContent = 'Você já está na versão mais recente.';
+    } else {
+        const messages = {
+            'update-ready': 'Há uma nova versão pronta para instalar.',
+            'up-to-date': 'Você já está na versão mais recente.',
+            'error': 'Não foi possível verificar agora (sem internet?).',
+        };
+        status.textContent = messages[result] || 'Verificação concluída.';
+    }
     showInstalledVersion();
+}
+
+/** Mostra, se houver, a falha da última tentativa de atualização (guardada pelo Service Worker). */
+async function showLastUpdateProblem() {
+    const detail = document.getElementById('app-update-detail');
+    const pwa = window.GafinPWA;
+    if (!detail || !pwa || !pwa.supported) return;
+    const report = await pwa.getLastReport();
+    if (report && report.ok === false && Date.now() - report.at < 24 * 60 * 60 * 1000) {
+        detail.textContent = `A última tentativa de atualização falhou (${new Date(report.at).toLocaleString('pt-BR')}).${describeFailure(report)}${UPDATE_ERROR_HINT}`;
+    }
+}
+
+async function handleRepair() {
+    if (!confirm('Reparar o aplicativo?\n\nO app descarta uma instalação travada e instala a versão mais recente agora, recarregando em seguida. Seus dados financeiros NÃO são apagados.')) return;
+    const pwa = window.GafinPWA;
+    if (!pwa || !pwa.supported) { window.location.reload(); return; }
+
+    const status = document.getElementById('app-update-status');
+    const detail = document.getElementById('app-update-detail');
+    const button = document.getElementById('repair-app-btn');
+    button.disabled = true;
+    detail.textContent = '';
+    status.textContent = 'Reparando… baixando a versão mais recente (mantenha o app aberto e a tela ligada)';
+
+    const outcome = await pwa.repair();   // se der certo, a página recarrega e esta linha nem chega a rodar
+    button.disabled = false;
+    status.textContent = 'Não foi possível concluir o reparo agora.';
+    detail.textContent = (outcome.error ? ` ${outcome.error}.` : describeFailure(outcome.report)) +
+        ' Verifique a conexão e tente de novo. Se continuar, exporte um backup, remova o app da Tela de Início, adicione de novo pelo Safari e use "Restaurar backup".';
 }
 
 // -------------------------------------------------------- apagar tudo (LGPD) --
