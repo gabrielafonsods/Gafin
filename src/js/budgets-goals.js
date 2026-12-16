@@ -2,6 +2,7 @@ import { formatCurrency } from './utils.js';
 import { saveBudget, deleteBudget } from './db/repository.js';
 import { currentMonthKey } from './db/timestamp.js';
 import { openModal, closeModal, showMessage } from './ui.js';
+import { fillCategorySelect, bindNewCategory } from './categories.js';
 
 let currentUser, userAccounts, onUpdateCallback;
 
@@ -13,6 +14,7 @@ export function initBudgetsAndGoals(user, accounts, onUpdate) {
     // Listeners
     document.getElementById('add-budget-btn')?.addEventListener('click', openNewBudgetModal);
     document.getElementById('budget-form')?.addEventListener('submit', handleBudgetFormSubmit);
+    bindNewCategory(document.getElementById('budget-category'), () => 'despesa');
     document.getElementById('budgets-list')?.addEventListener('click', handleBudgetListClick);
 }
 
@@ -72,6 +74,7 @@ function openNewBudgetModal() {
     form.reset();
     form['budget-id'].value = '';
     document.getElementById('budget-modal-title').textContent = 'Novo Orçamento';
+    fillCategorySelect(form['budget-category'], { kind: 'despesa' });
     openModal('budget-modal');
 }
 
@@ -79,6 +82,11 @@ async function handleBudgetFormSubmit(e) {
     e.preventDefault();
     const form = e.target;
     const amount = parseFloat(form['budget-amount'].value);
+
+    if (!form['budget-category'].value) {
+        showMessage('budget-message', 'Selecione uma categoria.', 'error');
+        return;
+    }
 
     if (isNaN(amount) || amount <= 0) {
         showMessage('budget-message', 'O valor do orçamento deve ser um número maior que zero.', 'error');

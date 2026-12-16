@@ -1,0 +1,9 @@
+/* ===== Categorias ===== */
+.cat-row { display: flex; align-items: center; gap: .8rem; padding: .7rem 0; border-bottom: 1px solid var(--border-color); }
+.cat-row:last-child { border-bottom: 0; }
+.cat-icon { --cat-color: var(--primary-color); flex: 0 0 auto; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--cat-color) 16%, white); color: var(--cat-color); }
+.cat-main { flex: 1; min-width: 0; }
+.cat-main strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.cat-main small { color: var(--text-light); font-size: .8rem; }
+.cat-actions { display: flex; gap: .25rem; }
+.category-chip.is-selected { background: var(--primary-color); color: #fff; border-color: var(--primary-color); }

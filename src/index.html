@@ -27,6 +27,7 @@
     <link rel="stylesheet" href="css/pages/cards.css">
     <link rel="stylesheet" href="css/pages/goals.css">
     <link rel="stylesheet" href="css/pages/payables.css">
+    <link rel="stylesheet" href="css/pages/categories.css">
     <link rel="stylesheet" href="css/pages/budgets-goals.css">
     <link rel="stylesheet" href="css/pages/reports.css">
     <link rel="stylesheet" href="css/pages/tools.css">
@@ -86,6 +87,7 @@
                     </li>
                     <li><a href="#" class="nav-link" data-page="budgets"><i class="fas fa-bullseye"></i> Orçamentos</a>
                     </li>
+                    <li><a href="#" class="nav-link" data-page="categories"><i class="fas fa-tags"></i> Categorias</a></li>
                     <li><a href="#" class="nav-link" data-page="goals"><i class="fas fa-flag-checkered"></i>
                             Objetivos</a></li>
                     <li><a href="#" class="nav-link" data-page="reports"><i class="fas fa-chart-bar"></i> Relatórios</a>
@@ -552,6 +554,16 @@
                 </section>
 
                 <!-- Seção de Contas a Pagar -->
+                <section id="categories-page" class="page hidden">
+                    <h2>Categorias</h2>
+                    <div class="actions-bar">
+                        <p>Crie suas categorias uma vez e escolha da lista nos lançamentos, contas e orçamentos.</p>
+                        <button id="add-category-btn" class="btn-primary"><i class="fas fa-plus"></i> Nova categoria</button>
+                    </div>
+                    <div id="categories-tabs" class="pay-tabs" role="tablist"></div>
+                    <div id="categories-list" class="pay-panel"></div>
+                </section>
+
                 <section id="payables-page" class="page hidden">
                     <h2>Contas a Pagar/Receber</h2>
                     <div class="actions-bar">
@@ -634,7 +646,7 @@
 
                     <label for="transaction-category">Categoria</label>
 
-                    <input type="text" id="transaction-category" list="common-categories" required>
+                    <select id="transaction-category" required></select>
 
                     <div id="category-chips" class="category-chips-container">
 
@@ -701,8 +713,7 @@
                 <input type="hidden" id="budget-id">
                 <div class="form-group">
                     <label for="budget-category">Categoria</label>
-                    <input type="text" id="budget-category" list="common-categories" placeholder="Ex: Alimentação"
-                        required>
+                    <select id="budget-category" required></select>
                 </div>
                 <div class="form-group">
                     <label for="budget-amount">Valor Mensal</label>
@@ -866,7 +877,7 @@
                 </div>
                 <div class="form-group">
                     <label for="purchase-category">Categoria</label>
-                    <input type="text" id="purchase-category" list="common-categories" placeholder="Ex: Alimentação" autocomplete="off">
+                    <select id="purchase-category"></select>
                 </div>
                 <div id="purchase-preview" class="purchase-preview"></div>
                 <button type="submit" class="btn-primary">Salvar compra</button>
@@ -932,7 +943,7 @@
                 </div>
                 <div class="form-group">
                     <label for="bill-category">Categoria</label>
-                    <input type="text" id="bill-category" list="common-categories" placeholder="Ex: Moradia" autocomplete="off">
+                    <select id="bill-category"></select>
                 </div>
                 <div class="form-group">
                     <label id="bill-account-label" for="bill-account">Pagar com a conta</label>
@@ -983,6 +994,60 @@
                     <select id="bill-pay-account"></select>
                 </div>
                 <button type="submit" class="btn-primary" id="bill-pay-submit">Confirmar pagamento</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: nova/editar categoria -->
+    <div id="category-modal" class="modal-container hidden">
+        <div class="modal-content">
+            <button class="modal-close-btn">&times;</button>
+            <h3 id="category-modal-title">Nova categoria</h3>
+            <div id="category-message" class="form-message hidden"></div>
+            <form id="category-form" novalidate>
+                <input type="hidden" id="category-id">
+                <div class="form-group">
+                    <label for="category-name">Nome</label>
+                    <input type="text" id="category-name" placeholder="Ex: Academia" maxlength="40" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label>Vale para</label>
+                    <div id="category-kind-selector" class="segmented-control">
+                        <button type="button" class="sg-btn active" data-value="despesa">Despesas</button>
+                        <button type="button" class="sg-btn" data-value="receita">Receitas</button>
+                        <button type="button" class="sg-btn" data-value="ambas">Ambas</button>
+                    </div>
+                    <input type="hidden" id="category-kind" value="despesa">
+                </div>
+                <div class="form-group">
+                    <label>Ícone</label>
+                    <div id="category-icon-picker" class="picker-row"></div>
+                    <input type="hidden" id="category-icon">
+                </div>
+                <div class="form-group">
+                    <label>Cor</label>
+                    <div id="category-color-picker" class="picker-row"></div>
+                    <input type="hidden" id="category-color">
+                </div>
+                <button type="submit" class="btn-primary">Salvar categoria</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: excluir categoria em uso (move os lançamentos) -->
+    <div id="category-delete-modal" class="modal-container hidden">
+        <div class="modal-content">
+            <button class="modal-close-btn">&times;</button>
+            <h3>Excluir categoria</h3>
+            <div id="category-delete-message" class="form-message hidden"></div>
+            <form id="category-delete-form" novalidate>
+                <p id="category-delete-info" class="payment-invoice-info"></p>
+                <div class="form-group">
+                    <label for="category-delete-target">Mover para a categoria</label>
+                    <select id="category-delete-target"></select>
+                    <small>Os lançamentos e orçamentos passam para a categoria escolhida.</small>
+                </div>
+                <button type="submit" class="btn-primary">Excluir e mover</button>
             </form>
         </div>
     </div>

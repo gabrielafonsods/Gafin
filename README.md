@@ -65,6 +65,13 @@ Testar no PC: `npm run dev` → http://localhost:8080 (refaz o build ao salvar a
 - Conta pendente **não mexe no saldo**: o saldo só muda quando a conta é paga/recebida (e volta se o pagamento for desfeito).
 - Regras: `src/js/payables-logic.js` (funções puras). Tela: `src/js/payables.js`.
 
+## Categorias
+
+- Cadastro em **Categorias** (nome, tipo despesa/receita/ambas, ícone e cor). Nos formulários (lançamento, conta a pagar, compra no cartão, orçamento) a categoria é uma **lista**, com a opção "＋ Nova categoria…" e atalhos para as mais usadas.
+- Lançamentos e orçamentos guardam o **nome** da categoria. Renomear atualiza todos; excluir uma categoria em uso move os lançamentos para a categoria escolhida.
+- A migration v4 cria a lista a partir das categorias padrão **mais as que você já tinha digitado**, então nada some. Backups antigos e "Apagar tudo" também recriam a lista.
+- Regras: `src/js/categories-logic.js` (puras) e `src/js/db/category-seed.js`. Tela: `src/js/categories.js`.
+
 ## Estrutura
 
 ```
@@ -74,13 +81,15 @@ scripts/dev-server.mjs         servidor local (npm run dev)
 src/index.html
 src/manifest.webmanifest
 src/sw.js                      modelo do Service Worker (carimbado no build)
-src/js/db/                     IndexedDB: migrations (v1 inicial, v2 cartões, v3 objetivos), abertura, repositório
+src/js/db/                     IndexedDB: migrations (v1 inicial, v2 cartões, v3 objetivos, v4 categorias), abertura, repositório
 src/js/cards-logic.js          regras de fatura/parcelas/limite (puras)
 src/js/cards.js                tela de cartões
 src/js/goals-logic.js          regras de objetivos (puras)
 src/js/goals.js                tela de objetivos
 src/js/payables-logic.js       regras de contas a pagar/receber (puras)
 src/js/payables.js             tela de contas a pagar/receber
+src/js/categories-logic.js     regras de categorias (puras)
+src/js/categories.js           tela de categorias + campos de categoria dos formulários
 src/js/pwa/                    registro do SW + aviso de atualização
 src/js/*.js                    telas do app (do projeto original)
 src/vendor/                    Chart.js, Font Awesome e Poppins locais (offline)

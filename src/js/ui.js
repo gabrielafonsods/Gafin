@@ -153,6 +153,7 @@ export function navigateTo(pageId) {
         'accounts': 'Contas',
         'cards': 'Cartões',
         'budgets': 'Orçamentos',
+        'categories': 'Categorias',
         'goals': 'Objetivos',
         'reports': 'Relatórios',
         'tools': 'Ferramentas',

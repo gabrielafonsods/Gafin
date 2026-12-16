@@ -1,5 +1,6 @@
 import { formatCurrency } from './utils.js';
 import { invoiceKeyForDate } from './cards-logic.js';
+import { fillCategorySelect, setCategoryValue, bindNewCategory, renderCategoryChips as renderChips } from './categories.js';
 import { openModal, closeModal, showMessage, showToast } from './ui.js';
 import { saveTransaction, saveAccount, deleteAccount, deleteTransaction } from './db/repository.js';
 import { Timestamp, dateInputToTimestamp, timestampToDateInput } from './db/timestamp.js';
@@ -28,6 +29,7 @@ export function initTransactions(user, accounts, transactions, onUpdate) {
     document.getElementById('transaction-type-selector')?.addEventListener('click', handleTypeSelector);
     document.getElementById('category-chips')?.addEventListener('click', handleCategoryChipClick);
     document.getElementById('save-and-new-btn')?.addEventListener('click', handleSaveAndNew);
+    bindNewCategory(document.getElementById('transaction-category'), () => document.getElementById('transaction-type').value || 'despesa');
 }
 
 function handleTypeSelector(e) {
@@ -36,11 +38,12 @@ function handleTypeSelector(e) {
     selector.querySelector('.active').classList.remove('active');
     e.target.classList.add('active');
     document.getElementById('transaction-type').value = e.target.dataset.value;
+    refreshCategoryField(); // a lista de categorias depende do tipo (despesa/receita)
 }
 
 function handleCategoryChipClick(e) {
     if (!e.target.classList.contains('category-chip')) return;
-    document.getElementById('transaction-category').value = e.target.textContent;
+    setCategoryValue(document.getElementById('transaction-category'), e.target.textContent);
 }
 
 async function handleSaveAndNew(e) {
@@ -91,22 +94,15 @@ function openQuickAddModal() {
     document.getElementById('transaction-type').value = 'despesa';
     document.getElementById('transaction-modal-title').textContent = 'Lançamento Rápido';
     populateAccountOptions(form['transaction-account']);
-    renderCategoryChips();
+    refreshCategoryField();
     openModal('transaction-modal');
 }
 
-function renderCategoryChips() {
-    const container = document.getElementById('category-chips');
-    if (!container) return;
-    const commonCategories = ['Alimentação', 'Transporte', 'Moradia', 'Lazer', 'Salário'];
-    container.innerHTML = '';
-    commonCategories.forEach(category => {
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = 'category-chip';
-        chip.textContent = category;
-        container.appendChild(chip);
-    });
+/** Preenche a lista de categorias do tipo atual e os atalhos (mais usadas). */
+function refreshCategoryField(selected = '') {
+    const kind = document.getElementById('transaction-type').value || 'despesa';
+    fillCategorySelect(document.getElementById('transaction-category'), { kind, selected });
+    renderChips(document.getElementById('category-chips'), kind);
 }
 
 async function handleTransactionFormSubmit(e) {
@@ -246,7 +242,6 @@ async function handleTransactionActions(e) {
             form['transaction-description'].value = transaction.description;
             form['transaction-amount'].value = transaction.amount;
             form['transaction-date'].value = timestampToDateInput(transaction.date);
-            form['transaction-category'].value = transaction.category;
             form['transaction-paid'].checked = transaction.isPaid; // Define o estado do checkbox
             const typeSelector = document.getElementById('transaction-type-selector');
             if (typeSelector) {
@@ -255,6 +250,7 @@ async function handleTransactionActions(e) {
                 if (btnToActivate) btnToActivate.classList.add('active');
             }
             form['transaction-type'].value = transaction.type;
+            refreshCategoryField(transaction.category);
             form['transaction-account'].value = transaction.accountId;
             document.getElementById('transaction-modal-title').textContent = 'Editar Transação';
         }

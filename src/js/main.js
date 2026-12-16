@@ -6,6 +6,7 @@ import { loadDashboardData } from './dashboard.js';
 import { initTransactions, loadTransactionsData, loadAccountsData } from './transactions.js';
 import { initCards, loadCardsData } from './cards.js';
 import { initPayables, loadPayablesData, updatePayablesBadge } from './payables.js';
+import { initCategories, loadCategoriesData } from './categories.js';
 import { loadReportsData } from './reports.js';
 import { initProfile, applyProfileToUI } from './profile.js';
 import { initTools } from './tools.js';
@@ -23,6 +24,7 @@ const AppState = {
     goals: [],
     cardPayments: [],
     goalContributions: [],
+    categories: [],
     currency: 'BRL',
 };
 
@@ -103,6 +105,7 @@ async function startApp(profile) {
 
     await refreshAllData();
 
+    initCategories(AppState.categories, AppState.transactions, AppState.budgets, refreshAllData);
     initUI(profile, loadPageData);
     initTransactions(profile, AppState.accounts, AppState.transactions, refreshAllData);
     initCards(AppState.accounts, AppState.transactions, AppState.cardPayments, refreshAllData);
@@ -135,6 +138,7 @@ async function refreshAllData() {
     replaceContents(AppState.goals, data.userGoals || []);
     replaceContents(AppState.cardPayments, data.userCardPayments || []);
     replaceContents(AppState.goalContributions, data.userGoalContributions || []);
+    replaceContents(AppState.categories, data.userCategories || []);
 
     calculateAllBalances(AppState.accounts, AppState.transactions, AppState.cardPayments, AppState.goalContributions);
     updatePayablesBadge(AppState.accounts, AppState.transactions, AppState.cardPayments);
@@ -165,6 +169,9 @@ function loadPageData(pageName) {
             break;
         case 'reports':
             loadReportsData(AppState.transactions, AppState.accounts, AppState.currency);
+            break;
+        case 'categories':
+            loadCategoriesData(AppState.categories, AppState.transactions, AppState.budgets);
             break;
         case 'payables':
             loadPayablesData(AppState.accounts, AppState.transactions, AppState.cardPayments, AppState.currency);

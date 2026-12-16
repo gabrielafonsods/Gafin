@@ -5,6 +5,7 @@ import { openModal, closeModal, showToast, showMessage } from './ui.js';
 import { addTransactionsBatch, updateTransactionsBatch, deleteTransactionsBatch, deleteCardPayment } from './db/repository.js';
 import { Timestamp, dateInputToTimestamp, timestampToDateInput } from './db/timestamp.js';
 import { openInvoicePayment } from './cards.js';
+import { fillCategorySelect, setCategoryValue, bindNewCategory } from './categories.js';
 import {
     BUCKETS, buildPayableItems, buildPaidItems, summarizeItems, attentionCount,
     buildBillRows, laterPendingInGroup, dueText,
@@ -84,6 +85,7 @@ export function initPayables(accounts, transactions, cardPayments, onUpdate) {
     });
     $('bill-repeat')?.addEventListener('change', updateRepeatUI);
     ['bill-repeat-count', 'bill-due', 'bill-amount'].forEach((id) => $(id)?.addEventListener('input', updateBillPreview));
+    bindNewCategory($('bill-category'), () => $('bill-type').value || 'despesa');
     $('bill-pay-form')?.addEventListener('submit', handlePaySubmit);
 }
 
@@ -289,6 +291,7 @@ function setBillType(type) {
     $('bill-type').value = type;
     $('bill-type-selector').querySelectorAll('.sg-btn').forEach((b) => b.classList.toggle('active', b.dataset.value === type));
     $('bill-account-label').textContent = type === 'despesa' ? 'Pagar com a conta' : 'Receber na conta';
+    fillCategorySelect($('bill-category'), { kind: type, placeholder: 'Selecione (opcional)' });
 }
 
 function fillAccountSelect(selectId, selectedId) {
@@ -342,7 +345,7 @@ function openBillModal(transaction = null) {
     if (transaction) {
         $('bill-description').value = transaction.description;
         $('bill-amount').value = transaction.amount;
-        $('bill-category').value = transaction.category || '';
+        setCategoryValue($('bill-category'), transaction.category || '');
     }
     openModal('bill-modal');
 }

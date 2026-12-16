@@ -6,6 +6,7 @@ import {
     addTransactionsBatch, updateTransactionsBatch, deleteTransactionsBatch,
 } from './db/repository.js';
 import { Timestamp, dateInputToTimestamp, timestampToDateInput } from './db/timestamp.js';
+import { fillCategorySelect, bindNewCategory } from './categories.js';
 import {
     buildCardSummary, buildPurchaseRows, invoiceKeyForDate, invoiceDates,
     parseKey, addMonthsToKey, splitInstallments,
@@ -70,6 +71,7 @@ export function initCards(accounts, transactions, payments, onUpdate) {
     $('card-purchase-form')?.addEventListener('submit', handlePurchaseSubmit);
     ['purchase-amount', 'purchase-date', 'purchase-installments'].forEach((id) =>
         $(id)?.addEventListener('input', updatePurchasePreview));
+    bindNewCategory($('purchase-category'), () => 'despesa');
     $('card-payment-form')?.addEventListener('submit', handlePaymentSubmit);
     $('payment-fill-remaining')?.addEventListener('click', fillRemaining);
 }
@@ -443,6 +445,7 @@ function openPurchaseModal(card, editing) {
         `<option value="${i + 1}">${i === 0 ? 'À vista (1x)' : `${i + 1}x`}</option>`).join('');
 
     $('purchase-date').value = timestampToDateInput(Timestamp.now());
+    fillCategorySelect($('purchase-category'), { kind: 'despesa', selected: editing ? (editing.category || '') : '', placeholder: 'Selecione (opcional)' });
 
     const lockStructure = !!editing && !!group;   // parcelas: só descrição/categoria
     if (editing) {

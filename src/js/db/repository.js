@@ -4,6 +4,7 @@
 import { withTransaction, reqToPromise } from './database.js';
 import { LATEST_VERSION, upgradeAccountRecordV2 } from './migrations.js';
 import { Timestamp } from './timestamp.js';
+import { deriveCategories } from './category-seed.js';
 
 const DEFAULT_PROFILE = {
     key: 'profile',
@@ -37,14 +38,15 @@ function hydrate(row) {
 // ---------- leitura ----------
 
 export async function fetchAllData() {
-    return withTransaction(['accounts', 'transactions', 'budgets', 'goals', 'cardPayments', 'goalContributions'], 'readonly', async (tx) => {
-        const [accounts, transactions, budgets, goals, cardPayments, goalContributions] = await Promise.all([
+    return withTransaction(['accounts', 'transactions', 'budgets', 'goals', 'cardPayments', 'goalContributions', 'categories'], 'readonly', async (tx) => {
+        const [accounts, transactions, budgets, goals, cardPayments, goalContributions, categories] = await Promise.all([
             reqToPromise(tx.objectStore('accounts').getAll()),
             reqToPromise(tx.objectStore('transactions').getAll()),
             reqToPromise(tx.objectStore('budgets').getAll()),
             reqToPromise(tx.objectStore('goals').getAll()),
             reqToPromise(tx.objectStore('cardPayments').getAll()),
             reqToPromise(tx.objectStore('goalContributions').getAll()),
+            reqToPromise(tx.objectStore('categories').getAll()),
         ]);
         return {
             userAccounts: accounts,
@@ -53,6 +55,7 @@ export async function fetchAllData() {
             userGoals: goals,
             userCardPayments: cardPayments.map(hydrate),
             userGoalContributions: goalContributions.map(hydrate),
+            userCategories: categories,
         };
     });
 }
@@ -96,6 +99,56 @@ export async function deleteGoal(goalId) {
         keys.forEach((key) => store.delete(key));
         tx.objectStore('goals').delete(goalId);
     });
+}
+
+// ---------- categorias ----------
+
+export const saveCategory = (data, docId) => saveRecord('categories', data, docId);
+
+/**
+ * Salva a categoria; se o nome mudou, atualiza (na mesma transação) todos os
+ * lançamentos e orçamentos que usavam o nome antigo. Devolve quantos foram ajustados.
+ */
+export async function updateCategory(categoryId, patch) {
+    return withTransaction(['categories', 'transactions', 'budgets'], 'readwrite', async (tx) => {
+        const store = tx.objectStore('categories');
+        const existing = await reqToPromise(store.get(categoryId));
+        if (!existing) throw new Error('Categoria não encontrada');
+        await reqToPromise(store.put({ ...existing, ...patch, id: categoryId, updatedAt: Date.now() }));
+
+        let moved = 0;
+        if (patch.name && patch.name !== existing.name) {
+            moved = await renameUsage(tx, existing.name, patch.name);
+        }
+        return moved;
+    });
+}
+
+/** Exclui a categoria; os lançamentos/orçamentos dela passam para `moveToName` (ou ficam como estão se null). */
+export async function deleteCategory(categoryId, moveToName = null) {
+    return withTransaction(['categories', 'transactions', 'budgets'], 'readwrite', async (tx) => {
+        const store = tx.objectStore('categories');
+        const existing = await reqToPromise(store.get(categoryId));
+        if (!existing) return 0;
+        let moved = 0;
+        if (moveToName) moved = await renameUsage(tx, existing.name, moveToName);
+        store.delete(categoryId);
+        return moved;
+    });
+}
+
+async function renameUsage(tx, fromName, toName) {
+    let count = 0;
+    const txStore = tx.objectStore('transactions');
+    const keys = await reqToPromise(txStore.index('category').getAllKeys(fromName));
+    for (const key of keys) {
+        const row = await reqToPromise(txStore.get(key));
+        if (row) { txStore.put({ ...row, category: toName }); count++; }
+    }
+    const budgetStore = tx.objectStore('budgets');
+    const budgets = await reqToPromise(budgetStore.getAll());
+    budgets.filter((b) => b.category === fromName).forEach((b) => { budgetStore.put({ ...b, category: toName }); count++; });
+    return count;
 }
 
 export const saveGoalContribution = (data, docId) => saveRecord('goalContributions', data, docId);
@@ -226,12 +279,13 @@ export function calculateAllBalances(userAccounts, userTransactions, cardPayment
 // ---------- backup / restauração ----------
 
 const BACKUP_FORMAT = 'gafin-backup';
-const DATA_STORES = ['accounts', 'transactions', 'budgets', 'goals', 'settings', 'cardPayments', 'goalContributions'];
+const DATA_STORES = ['accounts', 'transactions', 'budgets', 'goals', 'settings', 'cardPayments', 'goalContributions', 'categories'];
 // Stores que já existiam em cada versão do schema (backup antigo não tem as novas).
 const STORES_BY_SCHEMA = {
     1: ['accounts', 'transactions', 'budgets', 'goals', 'settings'],
     2: ['accounts', 'transactions', 'budgets', 'goals', 'settings', 'cardPayments'],
-    3: DATA_STORES,
+    3: ['accounts', 'transactions', 'budgets', 'goals', 'settings', 'cardPayments', 'goalContributions'],
+    4: DATA_STORES,
 };
 const storesForSchema = (version) => STORES_BY_SCHEMA[version] || DATA_STORES;
 
@@ -271,6 +325,8 @@ export async function importBackup(backup) {
     // Backups de schemas antigos são convertidos aqui antes de gravar.
     const data = { ...backup.data };
     if (backup.schemaVersion < 2) data.accounts = data.accounts.map(upgradeAccountRecordV2);
+    // Backups sem categorias: monta a lista a partir do que os lançamentos já usam
+    if (backup.schemaVersion < 4) data.categories = deriveCategories({ transactions: data.transactions, budgets: data.budgets });
     return withTransaction(DATA_STORES, 'readwrite', async (tx) => {
         for (const name of DATA_STORES) {
             const store = tx.objectStore(name);
@@ -284,5 +340,7 @@ export async function importBackup(backup) {
 export async function deleteAllUserData() {
     return withTransaction(DATA_STORES, 'readwrite', async (tx) => {
         DATA_STORES.forEach((name) => tx.objectStore(name).clear());
+        // O app precisa das categorias padrão para os formulários funcionarem
+        deriveCategories().forEach((record) => tx.objectStore('categories').put(record));
     });
 }

@@ -34,6 +34,8 @@
 //   },
 // =============================================================================
 
+import { deriveCategories } from './category-seed.js';
+
 export const DB_NAME = 'gafin';
 
 /**
@@ -97,6 +99,34 @@ export const MIGRATIONS = [
         up(db) {
             const contributions = db.createObjectStore('goalContributions', { keyPath: 'id' });
             contributions.createIndex('goalId', 'goalId');
+        },
+    },
+    {
+        version: 4,
+        name: 'categorias cadastráveis (a partir das já usadas)',
+        up(db, tx) {
+            const store = db.createObjectStore('categories', { keyPath: 'id' });
+            store.createIndex('name', 'name');
+
+            // Lê o que já existe para nenhuma categoria usada "sumir" da lista
+            const used = { transactions: [], budgets: [] };
+            tx.objectStore('transactions').openCursor().onsuccess = (event) => {
+                const cursor = event.target.result;
+                if (cursor) {
+                    used.transactions.push({ type: cursor.value.type, category: cursor.value.category });
+                    cursor.continue();
+                    return;
+                }
+                tx.objectStore('budgets').openCursor().onsuccess = (event2) => {
+                    const c2 = event2.target.result;
+                    if (c2) {
+                        used.budgets.push({ category: c2.value.category });
+                        c2.continue();
+                        return;
+                    }
+                    deriveCategories(used).forEach((record) => store.put(record));
+                };
+            };
         },
     },
 ];
