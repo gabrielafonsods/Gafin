@@ -39,6 +39,14 @@ Testar no PC: `npm run dev` → http://localhost:8080 (refaz o build ao salvar a
 3. Toque em **Reparar aplicativo**: descarta a instalação travada e instala a versão mais recente agora. Não apaga dados.
 4. Último recurso (apaga os dados locais do app, **faça backup antes**): Perfil → Exportar backup, remover o ícone da Tela de Início, adicionar de novo pelo Safari e Perfil → Restaurar backup.
 
+## Valores e saldos
+
+- **Campos de valor** usam máscara de app de banco: digitar `5` mostra `R$ 0,05`, `500` mostra `R$ 5,00` (os dígitos entram pela direita). Só números; colar `1.234,56` ou `1234.5` entende o decimal. Saldo inicial aceita negativo pelo botão **±** (o teclado do iPhone não tem "−"). A moeda (BRL/USD/EUR) segue a escolhida no Perfil. Regras em `src/js/money.js` e `src/js/money-input.js`.
+- **Contas em centavos:** somas e saldos são feitos em números inteiros de centavos (`R$ 0,10 + R$ 0,20 = R$ 0,30` exato) e os valores são gravados com 2 casas.
+- **Transferência** é um lançamento só, com conta de **origem** e de **destino**: tira da origem e põe no destino (o total não muda) e **não conta** como receita nem despesa. Ao excluir uma das contas, a transferência vira entrada/saída na outra conta (marcada `fromTransfer`) para o saldo dela não mudar, também fora das receitas/despesas do mês.
+- **Conta pendente** (a pagar/receber) só mexe no saldo quando é paga; faturas de cartão e aportes em objetivos também saem do saldo da conta de origem.
+- **Projeção de caixa** (Relatórios) usa as mesmas pendências: contas vencidas entram no 1º dia, faturas do cartão entram no vencimento.
+
 ## Garantias para os dados
 
 - O banco se chama `gafin` e esse nome nunca muda.
@@ -97,6 +105,8 @@ src/js/payables-logic.js       regras de contas a pagar/receber (puras)
 src/js/payables.js             tela de contas a pagar/receber
 src/js/categories-logic.js     regras de categorias (puras)
 src/js/categories.js           tela de categorias + campos de categoria dos formulários
+src/js/money.js                dinheiro em centavos, formatação e leitura de texto (puras)
+src/js/money-input.js          máscara dos campos de valor
 src/js/pwa/                    registro do SW + aviso de atualização
 src/js/*.js                    telas do app (do projeto original)
 src/vendor/                    Chart.js, Font Awesome e Poppins locais (offline)

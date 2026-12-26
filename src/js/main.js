@@ -1,4 +1,6 @@
 // js/main.js — ponto de entrada do app (dados 100% locais em IndexedDB)
+import './money-input.js';
+import { setMoneyCurrency } from './money-input.js';
 import { initUI, navigateTo } from './ui.js';
 import { openDatabase, onDatabaseEvent, requestPersistentStorage, DatabaseTooNewError } from './db/database.js';
 import { fetchAllData, calculateAllBalances, getProfile, updateProfile, importBackup, validateBackup } from './db/repository.js';
@@ -97,6 +99,7 @@ function showWelcome() {
 async function startApp(profile) {
     AppState.profile = profile;
     AppState.currency = profile.currency || 'BRL';
+    setMoneyCurrency(AppState.currency);
 
     document.getElementById('loader').classList.add('hidden');
     document.getElementById('app').classList.remove('hidden');
@@ -113,11 +116,13 @@ async function startApp(profile) {
     initProfile(profile, {
         onCurrencyChange: (currency) => {
             AppState.currency = currency;
+            setMoneyCurrency(currency);
             refreshAllData();
         },
         onDataReplaced: async () => {
             AppState.profile = await getProfile();
             AppState.currency = AppState.profile.currency || 'BRL';
+            setMoneyCurrency(AppState.currency);
             applyProfileToUI(AppState.profile);
             await refreshAllData();
         },
@@ -168,7 +173,7 @@ function loadPageData(pageName) {
             loadGoalsData(AppState.goals, AppState.accounts, AppState.goalContributions, AppState.currency);
             break;
         case 'reports':
-            loadReportsData(AppState.transactions, AppState.accounts, AppState.currency);
+            loadReportsData(AppState.transactions, AppState.accounts, AppState.currency, AppState.cardPayments);
             break;
         case 'categories':
             loadCategoriesData(AppState.categories, AppState.transactions, AppState.budgets);

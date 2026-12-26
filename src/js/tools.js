@@ -1,4 +1,6 @@
 import { formatCurrency } from './utils.js';
+import { getMoney, setMoney } from './money-input.js';
+import { parseMoneyText, splitCsvLine, toCents } from './money.js';
 import { openModal } from './ui.js';
 
 let userTransactions = [];
@@ -24,8 +26,8 @@ export function initTools(transactions) {
 function calculateCompoundInterest(e) {
     e.preventDefault();
     const form = e.target;
-    const initialAmount = parseFloat(form['initial-amount'].value) || 0;
-    const monthlyContribution = parseFloat(form['monthly-contribution'].value) || 0;
+    const initialAmount = getMoney(form['initial-amount']) || 0;
+    const monthlyContribution = getMoney(form['monthly-contribution']) || 0;
     const annualRate = parseFloat(form['interest-rate'].value) || 0;
     const years = parseFloat(form['period-years'].value) || 0;
 
@@ -86,7 +88,10 @@ function parseCsvToRows(text) {
         return [];
     }
 
-    const header = rows.shift().toLowerCase().split(/[;,]/).map(h => h.trim().replace(/"/g, ''));
+    // Separador: ";" (Excel em português) ou "," (padrão internacional), pelo cabeçalho
+    const headerLine = rows.shift();
+    const delimiter = (headerLine.match(/;/g) || []).length >= (headerLine.match(/,/g) || []).length && headerLine.includes(';') ? ';' : ',';
+    const header = splitCsvLine(headerLine, delimiter).map(h => h.toLowerCase());
     const dateIndex = header.findIndex(h => h.includes('data'));
     const descIndex = header.findIndex(h => h.includes('desc') || h.includes('hist'));
     const amountIndex = header.findIndex(h => h.includes('valor'));
@@ -97,20 +102,18 @@ function parseCsvToRows(text) {
     }
 
     return rows.map(row => {
-        const columns = row.split(/[;,]/);
+        const columns = splitCsvLine(row, delimiter);
         if (columns.length < header.length) return null;
 
         try {
             const dateParts = columns[dateIndex].trim().replace(/"/g, '').split('/');
             const date = new Date(parseInt(dateParts[2]), parseInt(dateParts[1]) - 1, parseInt(dateParts[0]));
 
-            let amountStr = columns[amountIndex].trim().replace(/"/g, '');
-            amountStr = amountStr.replace(/\./g, '').replace(',', '.');
-            const amount = parseFloat(amountStr);
+            const amount = parseMoneyText(columns[amountIndex]);   // "1.234,56" e "1234.56" valem o mesmo
 
             const description = columns[descIndex].trim().replace(/"/g, '');
 
-            if (isNaN(date.getTime()) || isNaN(amount) || !description) return null;
+            if (isNaN(date.getTime()) || amount === null || !description) return null;
 
             return { date, description, amount };
         } catch (e) {
@@ -135,7 +138,7 @@ function compareTransactions(csvRows, userTransactions) {
                             userDate.getMonth() === csvRow.date.getMonth() &&
                             userDate.getDate() === csvRow.date.getDate();
 
-            const sameAmount = Math.abs(Math.abs(userT.amount) - Math.abs(csvRow.amount)) < 0.01;
+            const sameAmount = toCents(Math.abs(userT.amount)) === toCents(Math.abs(csvRow.amount));   // comparação exata em centavos
 
             if (sameDay && sameAmount) {
                 matchedTransactions.push({ ...userT, csvRow });
@@ -184,7 +187,7 @@ function handleReconciliationLaunch(e) {
         document.getElementById('transaction-modal-title').textContent = 'Nova Transação (Conciliação)';
         
         form['transaction-description'].value = row.description;
-        form['transaction-amount'].value = Math.abs(row.amount);
+        setMoney(form['transaction-amount'], Math.abs(row.amount));
         form['transaction-type'].value = row.amount < 0 ? 'despesa' : 'receita';
         form['transaction-date'].value = row.date.toISOString().split('T')[0];
         form['transaction-paid'].checked = true;

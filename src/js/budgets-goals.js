@@ -3,6 +3,8 @@ import { saveBudget, deleteBudget } from './db/repository.js';
 import { currentMonthKey } from './db/timestamp.js';
 import { openModal, closeModal, showMessage } from './ui.js';
 import { fillCategorySelect, bindNewCategory } from './categories.js';
+import { getMoney } from './money-input.js';
+import { sumMoney, round2 } from './money.js';
 
 let currentUser, userAccounts, onUpdateCallback;
 
@@ -34,11 +36,11 @@ export function loadBudgetsData(userBudgets, userTransactions, currency) {
     }
 
     monthlyBudgets.forEach(budget => {
-        const spentAmount = userTransactions
+        const spentAmount = sumMoney(userTransactions
             .filter(t => t.category === budget.category && t.type === 'despesa' && currentMonthKey(t.date.toDate()) === currentMonth)
-            .reduce((sum, t) => sum + t.amount, 0);
+            .map(t => t.amount));
         
-        const remaining = budget.amount - spentAmount;
+        const remaining = round2(budget.amount - spentAmount);
         const progress = Math.min((spentAmount / budget.amount) * 100, 100);
         const isOverBudget = remaining < 0;
 
@@ -81,14 +83,14 @@ function openNewBudgetModal() {
 async function handleBudgetFormSubmit(e) {
     e.preventDefault();
     const form = e.target;
-    const amount = parseFloat(form['budget-amount'].value);
+    const amount = getMoney(form['budget-amount']);
 
     if (!form['budget-category'].value) {
         showMessage('budget-message', 'Selecione uma categoria.', 'error');
         return;
     }
 
-    if (isNaN(amount) || amount <= 0) {
+    if (!Number.isFinite(amount) || amount <= 0) {
         showMessage('budget-message', 'O valor do orçamento deve ser um número maior que zero.', 'error');
         return;
     }

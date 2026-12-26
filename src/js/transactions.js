@@ -4,8 +4,12 @@ import { fillCategorySelect, setCategoryValue, bindNewCategory, renderCategoryCh
 import { openModal, closeModal, showMessage, showToast } from './ui.js';
 import { saveTransaction, saveAccount, deleteAccount, deleteTransaction } from './db/repository.js';
 import { Timestamp, dateInputToTimestamp, timestampToDateInput } from './db/timestamp.js';
+import { getMoney, setMoney } from './money-input.js';
 
 let currentUser, userAccounts, userTransactions, onUpdateCallback;
+let currentCurrency = 'BRL';
+
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /**
  * Inicializa o módulo de transações, contas e cartões.
@@ -29,6 +33,7 @@ export function initTransactions(user, accounts, transactions, onUpdate) {
     document.getElementById('transaction-type-selector')?.addEventListener('click', handleTypeSelector);
     document.getElementById('category-chips')?.addEventListener('click', handleCategoryChipClick);
     document.getElementById('save-and-new-btn')?.addEventListener('click', handleSaveAndNew);
+    document.getElementById('transaction-account')?.addEventListener('change', refreshTransferDestination);
     bindNewCategory(document.getElementById('transaction-category'), () => document.getElementById('transaction-type').value || 'despesa');
 }
 
@@ -38,7 +43,38 @@ function handleTypeSelector(e) {
     selector.querySelector('.active').classList.remove('active');
     e.target.classList.add('active');
     document.getElementById('transaction-type').value = e.target.dataset.value;
-    refreshCategoryField(); // a lista de categorias depende do tipo (despesa/receita)
+    applyTransactionTypeUI(); // campos e listas dependem do tipo (despesa/receita/transferência)
+}
+
+/**
+ * Ajusta o formulário ao tipo:
+ *  - transferência: conta de ORIGEM + conta de DESTINO (sem categoria nem "pago"; cartão não entra);
+ *  - despesa/receita: uma conta (ou cartão) + categoria.
+ */
+function applyTransactionTypeUI() {
+    const form = document.getElementById('transaction-form');
+    const transfer = (document.getElementById('transaction-type').value || 'despesa') === 'transferencia';
+    document.getElementById('transaction-to-account-group').classList.toggle('hidden', !transfer);
+    document.getElementById('transaction-category-group').classList.toggle('hidden', transfer);
+    document.getElementById('transaction-paid-group').classList.toggle('hidden', transfer);
+    document.getElementById('transaction-account-label').textContent = transfer ? 'Conta de origem' : 'Conta';
+
+    const origin = form['transaction-account'];
+    const keep = origin.value;
+    populateAccountOptions(origin, { includeCards: !transfer });
+    if (keep && [...origin.options].some((o) => o.value === keep)) origin.value = keep;
+    refreshTransferDestination();
+    refreshCategoryField();
+}
+
+/** Lista de destinos: contas (sem cartão) exceto a de origem. */
+function refreshTransferDestination() {
+    const form = document.getElementById('transaction-form');
+    const select = form['transaction-to-account'];
+    if (!select) return;
+    const keep = select.value;
+    populateAccountOptions(select, { includeCards: false, exclude: form['transaction-account'].value, placeholder: 'Selecione a conta de destino' });
+    if (keep && [...select.options].some((o) => o.value === keep)) select.value = keep;
 }
 
 function handleCategoryChipClick(e) {
@@ -54,19 +90,26 @@ async function handleSaveAndNew(e) {
 
 // --- LÓGICA DE TRANSAÇÕES ---
 export function loadTransactionsData(transactions, accounts, currency) {
+    currentCurrency = currency || 'BRL';
     const tbody = document.querySelector('#transactions-table tbody');
     if (!tbody) return;
     tbody.innerHTML = '';
     [...transactions].sort((a, b) => b.date.seconds - a.date.seconds).forEach(t => {
         const account = accounts.find(acc => acc.id === t.accountId);
+        const isTransfer = t.type === 'transferencia';
+        const destination = isTransfer && t.toAccountId ? accounts.find(acc => acc.id === t.toAccountId) : null;
+        let accountCell = esc(account?.name || 'N/A');
+        if (isTransfer && destination) accountCell = `${esc(account?.name || 'N/A')} → ${esc(destination.name)}`;
+        else if (isTransfer) accountCell += '<span class="transfer-incomplete">sem conta de destino: edite para completar</span>';
+        const status = isTransfer ? 'Concluída' : (t.isPaid ? 'Pago' : 'Pendente');
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td>${t.date.toDate().toLocaleDateString('pt-BR')}</td>
-            <td>${t.description}</td>
-            <td>${t.category}</td>
-            <td>${account?.name || 'N/A'}</td>
+            <td>${esc(t.description)}</td>
+            <td>${esc(t.category)}</td>
+            <td>${accountCell}</td>
             <td class="${t.type}">${formatCurrency(t.amount, currency)}</td>
-            <td>${t.isPaid ? 'Pago' : 'Pendente'}</td>
+            <td>${status}</td>
             <td class="transaction-actions">
                 <button class="btn-action btn-edit" data-id="${t.id}" title="Editar"><i class="fas fa-pencil-alt"></i></button>
                 <button class="btn-action btn-delete" data-id="${t.id}" title="Excluir"><i class="fas fa-trash-alt"></i></button>
@@ -93,8 +136,7 @@ function openQuickAddModal() {
     }
     document.getElementById('transaction-type').value = 'despesa';
     document.getElementById('transaction-modal-title').textContent = 'Lançamento Rápido';
-    populateAccountOptions(form['transaction-account']);
-    refreshCategoryField();
+    applyTransactionTypeUI();
     openModal('transaction-modal');
 }
 
@@ -116,15 +158,18 @@ async function handleTransactionFormSubmit(e) {
     // Limpar erros anteriores
     form.querySelectorAll('.form-group').forEach(g => g.classList.remove('error'));
 
-    // Validar descrição
-    const description = form['transaction-description'].value.trim();
+    const type = form['transaction-type'].value;
+    const isTransfer = type === 'transferencia';
+
+    // Validar descrição (transferência tem descrição padrão)
+    const description = form['transaction-description'].value.trim() || (isTransfer ? 'Transferência' : '');
     if (!description) {
         markFieldError(form['transaction-description'], 'Informe uma descrição');
         hasErrors = true;
     }
 
     // Validar valor
-    const amount = parseFloat(form['transaction-amount'].value);
+    const amount = getMoney(form['transaction-amount']);
     if (!amount || amount <= 0) {
         markFieldError(form['transaction-amount'], 'Informe um valor válido');
         hasErrors = true;
@@ -133,12 +178,22 @@ async function handleTransactionFormSubmit(e) {
     // Validar conta
     const accountId = form['transaction-account'].value;
     if (!accountId) {
-        markFieldError(form['transaction-account'], 'Selecione uma conta');
+        markFieldError(form['transaction-account'], isTransfer ? 'Selecione a conta de origem' : 'Selecione uma conta');
         hasErrors = true;
     }
 
-    // Validar categoria
-    const category = form['transaction-category'].value.trim();
+    // Transferência: conta de destino diferente da origem
+    const toAccountId = isTransfer ? form['transaction-to-account'].value : '';
+    if (isTransfer && !toAccountId) {
+        markFieldError(form['transaction-to-account'], 'Selecione a conta de destino');
+        hasErrors = true;
+    } else if (isTransfer && toAccountId === accountId) {
+        markFieldError(form['transaction-to-account'], 'A conta de destino deve ser diferente da origem');
+        hasErrors = true;
+    }
+
+    // Validar categoria (transferência não usa)
+    const category = isTransfer ? 'Transferência' : form['transaction-category'].value.trim();
     if (!category) {
         markFieldError(form['transaction-category'], 'Informe uma categoria');
         hasErrors = true;
@@ -150,13 +205,14 @@ async function handleTransactionFormSubmit(e) {
     }
 
     const data = {
-        type: form['transaction-type'].value,
+        type,
         description: description,
         amount: amount,
         date: dateInputToTimestamp(form['transaction-date'].value),
         accountId: accountId,
+        toAccountId: isTransfer ? toAccountId : null,   // só transferência tem destino (null limpa ao editar)
         category: category,
-        isPaid: form['transaction-paid'].checked
+        isPaid: isTransfer ? true : form['transaction-paid'].checked   // transferência acontece na hora
     };
 
     // Lançamento em cartão de crédito: entra na fatura correspondente à data
@@ -181,7 +237,7 @@ async function handleTransactionFormSubmit(e) {
         const isEdit = !!id;
         showToast(
             isEdit ? 'Transação atualizada!' : 'Transação adicionada!',
-            `${data.type === 'receita' ? '+' : '-'} R$ ${amount.toFixed(2).replace('.', ',')} • ${category}`,
+            `${data.type === 'receita' ? '+' : data.type === 'despesa' ? '−' : '↔'} ${formatCurrency(amount, currentCurrency)} • ${category}`,
             'success'
         );
 
@@ -240,7 +296,7 @@ async function handleTransactionActions(e) {
             const form = document.getElementById('transaction-form');
             form['transaction-id'].value = transaction.id;
             form['transaction-description'].value = transaction.description;
-            form['transaction-amount'].value = transaction.amount;
+            setMoney(form['transaction-amount'], transaction.amount);
             form['transaction-date'].value = timestampToDateInput(transaction.date);
             form['transaction-paid'].checked = transaction.isPaid; // Define o estado do checkbox
             const typeSelector = document.getElementById('transaction-type-selector');
@@ -250,8 +306,11 @@ async function handleTransactionActions(e) {
                 if (btnToActivate) btnToActivate.classList.add('active');
             }
             form['transaction-type'].value = transaction.type;
+            applyTransactionTypeUI();
             refreshCategoryField(transaction.category);
             form['transaction-account'].value = transaction.accountId;
+            refreshTransferDestination();
+            if (transaction.type === 'transferencia') form['transaction-to-account'].value = transaction.toAccountId || '';
             document.getElementById('transaction-modal-title').textContent = 'Editar Transação';
         }
     }
@@ -259,6 +318,7 @@ async function handleTransactionActions(e) {
 
 // --- LÓGICA DE CONTAS E CARTÕES ---
 export function loadAccountsData(accounts, currency) {
+    currentCurrency = currency || 'BRL';
     const list = document.getElementById('accounts-list');
     if (!list) return;
     list.innerHTML = '';
@@ -291,10 +351,15 @@ async function handleAccountFormSubmit(e) {
     const form = e.target;
     const id = form['account-id'].value;
     const type = form['account-type'].value;
+    const name = form['account-name'].value.trim();
+    if (!name) {
+        showMessage('account-message', 'Informe o nome da conta.', 'error');
+        return;
+    }
     const data = {
-        name: form['account-name'].value,
+        name,
         type: type,
-        initialBalance: parseFloat(form['account-initial-balance'].value) || 0
+        initialBalance: getMoney(form['account-initial-balance']) || 0
     };
 
     try {
@@ -322,13 +387,15 @@ async function handleAccountActions(e) {
             form['account-name'].value = acc.name;
             form['account-type'].value = acc.type;
 
-            form['account-initial-balance'].value = acc.initialBalance;
+            setMoney(form['account-initial-balance'], acc.initialBalance);
 
             document.getElementById('account-modal-title').textContent = 'Editar Conta';
             openModal('account-modal');
         }
     } else if (button.classList.contains('btn-delete')) {
-        if (confirm('Tem certeza que deseja excluir esta conta? Todas as transações associadas a ela também serão removidas.')) {
+        const linked = userTransactions.filter(t => t.type === 'transferencia' && (t.accountId === id || t.toAccountId === id)).length;
+        const transferNote = linked ? `\n\n${linked} transferência(s) ligada(s) a esta conta ficam no histórico das outras contas como "Transferência" (entrada ou saída), para o saldo delas não mudar.` : '';
+        if (confirm('Tem certeza que deseja excluir esta conta? Todas as transações associadas a ela também serão removidas.' + transferNote)) {
             try {
                 await deleteAccount(id);
                 onUpdateCallback();
@@ -342,12 +409,12 @@ async function handleAccountActions(e) {
 
 
 
-function populateAccountOptions(selectElement) {
+function populateAccountOptions(selectElement, { includeCards = true, exclude = null, placeholder = 'Selecione' } = {}) {
     if (!selectElement) return;
     const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const accounts = userAccounts.filter(a => a.type !== 'cartao_credito');
-    const cards = userAccounts.filter(a => a.type === 'cartao_credito');
-    let html = '<option value="">Selecione</option>';
+    const accounts = userAccounts.filter(a => a.type !== 'cartao_credito' && a.id !== exclude);
+    const cards = includeCards ? userAccounts.filter(a => a.type === 'cartao_credito') : [];
+    let html = `<option value="">${esc(placeholder)}</option>`;
     if (accounts.length) {
         html += '<optgroup label="Contas">' + accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('') + '</optgroup>';
     }

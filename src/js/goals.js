@@ -3,6 +3,7 @@ import { formatCurrency } from './utils.js';
 import { openModal, closeModal, showToast, showMessage } from './ui.js';
 import { saveGoal, deleteGoal, saveGoalContribution, deleteGoalContribution } from './db/repository.js';
 import { Timestamp, dateInputToTimestamp, timestampToDateInput } from './db/timestamp.js';
+import { getMoney, setMoney } from './money-input.js';
 import {
     goalSaved, analyzeGoal, sortGoals, summarizeGoals, formatPercent,
     GOAL_ICONS, GOAL_COLORS, DEFAULT_ICON, DEFAULT_COLOR, MILESTONES, PRIORITIES,
@@ -365,10 +366,10 @@ function openGoalModal(goal = null) {
 
     if (goal) {
         $('goal-name').value = goal.name;
-        $('goal-target-amount').value = goal.targetAmount;
+        setMoney($('goal-target-amount'), goal.targetAmount);
         $('goal-deadline').value = goal.deadline || '';
         $('goal-priority').value = goal.priority || 'media';
-        $('goal-current-amount').value = goal.currentAmount || '';
+        setMoney($('goal-current-amount'), goal.currentAmount || null);
         select.value = goal.linkedAccountId || '';
     } else {
         $('goal-priority').value = 'media';
@@ -382,9 +383,9 @@ async function handleGoalSubmit(e) {
     const id = $('goal-id').value;
 
     const name = $('goal-name').value.trim();
-    const target = parseFloat($('goal-target-amount').value);
+    const target = getMoney($('goal-target-amount'));
     const deadline = $('goal-deadline').value || null;
-    const initial = parseFloat($('goal-current-amount').value) || 0;
+    const initial = getMoney($('goal-current-amount')) || 0;
 
     let invalid = false;
     if (!name) { fieldError('goal-name', 'Informe o nome do objetivo'); invalid = true; }
@@ -473,7 +474,7 @@ async function handleContributionSubmit(e) {
     if (!goal) return;
 
     const type = $('contribution-type').value;
-    const amount = Math.round(parseFloat($('contribution-amount').value) * 100) / 100;
+    const amount = getMoney($('contribution-amount'));
     const dateValue = $('contribution-date').value;
     const savedBefore = currentSaved(goal);
 

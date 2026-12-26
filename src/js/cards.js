@@ -7,6 +7,8 @@ import {
 } from './db/repository.js';
 import { Timestamp, dateInputToTimestamp, timestampToDateInput } from './db/timestamp.js';
 import { fillCategorySelect, bindNewCategory } from './categories.js';
+import { getMoney, setMoney } from './money-input.js';
+import { sumMoney, round2 } from './money.js';
 import {
     buildCardSummary, buildPurchaseRows, invoiceKeyForDate, invoiceDates,
     parseKey, addMonthsToKey, splitInstallments,
@@ -360,7 +362,7 @@ function openCardModal(card = null) {
     $('card-modal-title').textContent = card ? 'Editar Cartão' : 'Novo Cartão';
     if (card) {
         $('card-name').value = card.name;
-        $('card-limit').value = card.creditLimit;
+        setMoney($('card-limit'), card.creditLimit);
         $('card-closing-day').value = card.closingDay;
         $('card-due-day').value = card.dueDay;
     }
@@ -390,7 +392,7 @@ async function handleCardSubmit(e) {
 
     const id = $('card-id').value;
     const name = $('card-name').value.trim();
-    const limit = parseFloat($('card-limit').value);
+    const limit = getMoney($('card-limit'));
     const closingDay = parseInt($('card-closing-day').value, 10);
     const dueDay = parseInt($('card-due-day').value, 10);
 
@@ -449,9 +451,9 @@ function openPurchaseModal(card, editing) {
 
     const lockStructure = !!editing && !!group;   // parcelas: só descrição/categoria
     if (editing) {
-        const total = group ? group.reduce((s, t) => s + Math.round(t.amount * 100), 0) / 100 : editing.amount;
+        const total = group ? sumMoney(group.map((t) => t.amount)) : editing.amount;
         $('purchase-description').value = editing.description;
-        $('purchase-amount').value = total;
+        setMoney($('purchase-amount'), total);
         $('purchase-date').value = timestampToDateInput(group ? group[0].date : editing.date);
         $('purchase-category').value = editing.category || '';
         select.value = String(group ? group.length : 1);
@@ -468,7 +470,7 @@ function updatePurchasePreview() {
     const preview = $('purchase-preview');
     const { card, editing, group } = purchaseContext;
     if (!card) return;
-    const amount = parseFloat($('purchase-amount').value);
+    const amount = getMoney($('purchase-amount'));
     const dateValue = $('purchase-date').value;
     const count = parseInt($('purchase-installments').value, 10) || 1;
     preview.classList.remove('warn');
@@ -486,7 +488,7 @@ function updatePurchasePreview() {
 
     // Aviso (não bloqueia) se passar do limite disponível
     const summary = summaryOf(card);
-    const oldTotal = editing ? (group ? group.reduce((s, t) => s + t.amount, 0) : editing.amount) : 0;
+    const oldTotal = editing ? (group ? sumMoney(group.map((t) => t.amount)) : editing.amount) : 0;
     const available = summary.available + oldTotal;
     if (amount > available + 0.004) {
         text += ` Atenção: passa do limite disponível (${money(Math.max(0, available))}).`;
@@ -502,7 +504,7 @@ async function handlePurchaseSubmit(e) {
     const { card, editing, group } = purchaseContext;
 
     const description = $('purchase-description').value.trim();
-    const amount = parseFloat($('purchase-amount').value);
+    const amount = getMoney($('purchase-amount'));
     const dateValue = $('purchase-date').value;
     const count = parseInt($('purchase-installments').value, 10) || 1;
     const category = $('purchase-category').value.trim() || 'Outros';
@@ -556,7 +558,7 @@ function openPaymentModal(card, invoice) {
     $('payment-invoice-info').innerHTML =
         `<strong>${esc(card.name)} · ${esc(monthLabel(invoice.key))}</strong><br>` +
         `Total ${money(invoice.total)} · Pago ${money(invoice.paid)} · <strong>Restante ${money(invoice.remaining)}</strong>`;
-    $('payment-amount').value = invoice.remaining.toFixed(2);
+    setMoney($('payment-amount'), invoice.remaining);
     $('payment-date').value = timestampToDateInput(Timestamp.now());
 
     const accounts = state.accounts.filter((a) => a.type !== 'cartao_credito');
@@ -569,7 +571,7 @@ function openPaymentModal(card, invoice) {
 function fillRemaining() {
     const card = getCard($('payment-card-id').value);
     if (!card) return;
-    $('payment-amount').value = summaryOf(card).invoice($('payment-invoice-key').value).remaining.toFixed(2);
+    setMoney($('payment-amount'), summaryOf(card).invoice($('payment-invoice-key').value).remaining);
 }
 
 async function handlePaymentSubmit(e) {
@@ -581,7 +583,7 @@ async function handlePaymentSubmit(e) {
     const key = $('payment-invoice-key').value;
     const invoice = summaryOf(card).invoice(key);
 
-    const amount = Math.round(parseFloat($('payment-amount').value) * 100) / 100;
+    const amount = getMoney($('payment-amount'));
     const dateValue = $('payment-date').value;
 
     let invalid = false;

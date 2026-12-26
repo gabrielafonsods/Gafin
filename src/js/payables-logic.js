@@ -7,6 +7,7 @@
 //    que entra na lista como item próprio (pelo valor que ainda falta pagar).
 //  - o vencimento é a data da transação.
 import { payableInvoices, shiftMonths } from './cards-logic.js';
+import { toCents, fromCents } from './money.js';
 
 const DAY_MS = 86400000;
 export const BUCKETS = ['overdue', 'today', 'next7', 'next30', 'later'];
@@ -150,4 +151,21 @@ export function laterPendingInGroup(transaction, transactions) {
             && t.id !== transaction.id && t.isPaid === false
             && t.date.toMillis() > transaction.date.toMillis())
         .sort((a, b) => a.date.toMillis() - b.date.toMillis());
+}
+
+/**
+ * Projeção do saldo dia a dia (dias 0 .. days-1, onde 0 é hoje), em centavos.
+ * Usa as pendências de buildPayableItems: contas a pagar/receber e FATURAS de cartão.
+ * O que já venceu e não foi pago cai no primeiro dia (é dinheiro que ainda vai sair/entrar).
+ */
+export function projectBalances({ startBalance, items, days }) {
+    let balance = toCents(startBalance);
+    const result = [];
+    for (let day = 0; day < days; day++) {
+        items
+            .filter((item) => item.daysDiff === day || (day === 0 && item.daysDiff < 0))
+            .forEach((item) => { balance += (item.direction === 'receber' ? 1 : -1) * toCents(item.amount); });
+        result.push(fromCents(balance));
+    }
+    return result;
 }

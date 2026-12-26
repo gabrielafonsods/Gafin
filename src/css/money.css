@@ -1,0 +1,12 @@
+/* Campos de valor (máscara em reais) */
+input[data-money] { font-variant-numeric: tabular-nums; }
+
+/* botão ± dos campos que aceitam saldo negativo */
+.money-wrap { display: flex; gap: .5rem; align-items: stretch; }
+.money-wrap input { flex: 1; min-width: 0; }
+.money-sign { flex: 0 0 auto; width: 48px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-light); color: var(--text-color); font-size: 1.2rem; font-weight: 600; cursor: pointer; }
+.money-sign:active { background: #ede9fe; }
+
+/* transferência na lista */
+td.transferencia { color: var(--text-light); font-weight: 600; }
+.transfer-incomplete { color: var(--warning-color); font-size: .8rem; display: block; }

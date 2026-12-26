@@ -4,6 +4,8 @@ import { formatCurrency } from './utils.js';
 import { openModal, closeModal, showToast, showMessage } from './ui.js';
 import { addTransactionsBatch, updateTransactionsBatch, deleteTransactionsBatch, deleteCardPayment } from './db/repository.js';
 import { Timestamp, dateInputToTimestamp, timestampToDateInput } from './db/timestamp.js';
+import { getMoney, setMoney } from './money-input.js';
+import { toCents, fromCents } from './money.js';
 import { openInvoicePayment } from './cards.js';
 import { fillCategorySelect, setCategoryValue, bindNewCategory } from './categories.js';
 import {
@@ -315,9 +317,9 @@ function updateBillPreview() {
     if ($('bill-repeat').value !== 'monthly' || !due || !Number.isInteger(count) || count < 2) { preview.textContent = ''; return; }
     const first = dateInputToTimestamp(due).toDate();
     const last = buildBillRows({ type: 'despesa', description: '', amount: 0, dueDate: first, category: '', accountId: '', count: Math.min(count, 60), groupId: 'p' }).pop().date;
-    const amount = parseFloat($('bill-amount').value);
+    const amount = getMoney($('bill-amount'));
     preview.textContent = `Serão criadas ${count} contas, de ${fmtDate(first)} até ${fmtDate(last)}` +
-        (Number.isFinite(amount) ? ` (${money(amount)} cada, total ${money(amount * count)}).` : '.');
+        (Number.isFinite(amount) ? ` (${money(amount)} cada, total ${money(fromCents(toCents(amount) * count))}).` : '.');
 }
 
 function openBillModal(transaction = null) {
@@ -344,7 +346,7 @@ function openBillModal(transaction = null) {
 
     if (transaction) {
         $('bill-description').value = transaction.description;
-        $('bill-amount').value = transaction.amount;
+        setMoney($('bill-amount'), transaction.amount);
         setCategoryValue($('bill-category'), transaction.category || '');
     }
     openModal('bill-modal');
@@ -357,7 +359,7 @@ async function handleBillSubmit(e) {
 
     const type = $('bill-type').value;
     const description = $('bill-description').value.trim();
-    const amount = Math.round(parseFloat($('bill-amount').value) * 100) / 100;
+    const amount = getMoney($('bill-amount'));
     const dueValue = $('bill-due').value;
     const category = $('bill-category').value.trim() || 'Outros';
     const accountId = $('bill-account').value;
@@ -411,7 +413,7 @@ function openPayModal(t) {
     $('bill-pay-account-label').textContent = receber ? 'Receber na conta' : 'Pagar com a conta';
     $('bill-pay-submit').textContent = receber ? 'Confirmar recebimento' : 'Confirmar pagamento';
     $('bill-pay-info').innerHTML = `<strong>${esc(t.description)}</strong><br>Vencimento ${fmtDate(t.date.toDate())} · ${money(t.amount)}`;
-    $('bill-pay-amount').value = t.amount;
+    setMoney($('bill-pay-amount'), t.amount);
     $('bill-pay-date').value = timestampToDateInput(Timestamp.now());
     fillAccountSelect('bill-pay-account', t.accountId);
     openModal('bill-pay-modal');
@@ -423,7 +425,7 @@ async function handlePaySubmit(e) {
     const t = state.transactions.find((x) => x.id === $('bill-pay-id').value);
     if (!t) return;
 
-    const amount = Math.round(parseFloat($('bill-pay-amount').value) * 100) / 100;
+    const amount = getMoney($('bill-pay-amount'));
     const dateValue = $('bill-pay-date').value;
     const accountId = $('bill-pay-account').value;
 

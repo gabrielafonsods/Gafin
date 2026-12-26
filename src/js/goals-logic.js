@@ -7,6 +7,8 @@
 //   até hoje, se o valor fosse juntado em linha reta entre a criação e o prazo.
 // - Previsão: projeta a data de conclusão pelo ritmo REAL de aportes desde a criação.
 
+import { formatPercent } from './money.js';
+
 const DAY_MS = 86400000;
 const DAYS_PER_MONTH = 30.4375;
 
@@ -41,10 +43,7 @@ export function goalSaved(goal, { linkedAccount = null, contributions = [] } = {
     return Math.max(0, round2((Number(goal.currentAmount) || 0) + net / 100));
 }
 
-/** Percentual com 1 casa no padrão brasileiro: 12,5% */
-export function formatPercent(value) {
-    return `${value.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 1 })}%`;
-}
+export { formatPercent };
 
 export function analyzeGoal(goal, saved, now = new Date()) {
     const today = startOfDay(now);

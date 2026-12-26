@@ -4,6 +4,7 @@
 import { withTransaction, reqToPromise } from './database.js';
 import { LATEST_VERSION, upgradeAccountRecordV2 } from './migrations.js';
 import { Timestamp } from './timestamp.js';
+import { toCents, fromCents, round2 } from '../money.js';
 import { deriveCategories } from './category-seed.js';
 
 const DEFAULT_PROFILE = {
@@ -22,8 +23,14 @@ function newId() {
 }
 
 /** Objeto da UI -> registro do banco (Timestamp vira número). */
+// Campos em reais: sempre gravados com 2 casas (nada de 0,30000000000000004 no banco)
+const MONEY_FIELDS = ['amount', 'initialBalance', 'creditLimit', 'targetAmount', 'currentAmount', 'paceStartAmount', 'originalAmount'];
+
 function serialize(data) {
     const out = { ...data };
+    MONEY_FIELDS.forEach((field) => {
+        if (typeof out[field] === 'number' && Number.isFinite(out[field])) out[field] = round2(out[field]);
+    });
     if (out.date instanceof Timestamp) out.date = out.date.toMillis();
     else if (out.date instanceof Date) out.date = out.date.getTime();
     return out;
@@ -203,6 +210,21 @@ export async function deleteAccount(accountId) {
         const account = await reqToPromise(accountsStore.get(accountId));
 
         const txStore = tx.objectStore('transactions');
+
+        // Transferências que envolvem esta conta viram entrada/saída na OUTRA ponta, para o saldo
+        // das outras contas não mudar ao excluir esta. Ficam marcadas (fromTransfer) e NÃO contam
+        // como receita/despesa do mês nos relatórios: nunca foram renda nem gasto.
+        if (account && account.type !== 'cartao_credito') {
+            const allTransfers = (await reqToPromise(txStore.getAll())).filter((t) => t.type === 'transferencia');
+            for (const t of allTransfers) {
+                if (t.accountId === accountId && t.toAccountId && t.toAccountId !== accountId) {
+                    txStore.put({ ...t, type: 'receita', fromTransfer: true, accountId: t.toAccountId, toAccountId: null, toAccountName: null, category: 'Transferência', description: `${t.description} (de ${account.name})` });
+                } else if (t.toAccountId === accountId && t.accountId !== accountId) {
+                    txStore.put({ ...t, type: 'despesa', fromTransfer: true, toAccountId: null, toAccountName: null, category: 'Transferência', description: `${t.description} (para ${account.name})` });
+                }
+            }
+        }
+
         const keys = await reqToPromise(txStore.index('accountId').getAllKeys(accountId));
         keys.forEach((key) => txStore.delete(key));
 
@@ -250,28 +272,38 @@ export async function updateProfile(patch) {
 
 // ---------- saldos (lógica original, sem alterações) ----------
 
+/**
+ * Saldo atual de cada conta, calculado do zero a cada vez e SEMPRE em centavos.
+ *  - receita soma, despesa subtrai (só se já paga: conta pendente não mexe no saldo);
+ *  - transferência tira da conta de origem e põe na de destino (não é receita nem despesa);
+ *    transferências antigas, sem conta de destino, continuam sem efeito (precisam ser editadas);
+ *  - pagamento de fatura e aporte em objetivo saem da conta escolhida (retirada de objetivo devolve);
+ *  - cartão de crédito não tem saldo (o que vale é a fatura).
+ */
 export function calculateAllBalances(userAccounts, userTransactions, cardPayments = [], goalContributions = []) {
+    const balances = new Map();
     userAccounts.forEach((account) => {
-        if (account.type === 'cartao_credito') {
-            account.currentBalance = 0;
-        } else {
-            let currentBalance = account.initialBalance || 0;
-            userTransactions
-                .filter((t) => t.accountId === account.id && t.isPaid !== false)   // pendente (conta a pagar/receber) só muda o saldo quando é paga
-                .forEach((t) => {
-                    if (t.type === 'receita') currentBalance += t.amount;
-                    else if (t.type === 'despesa') currentBalance -= t.amount;
-                });
-            // Pagamentos de fatura saem do saldo da conta de origem
-            cardPayments
-                .filter((p) => p.fromAccountId === account.id)
-                .forEach((p) => { currentBalance -= p.amount; });
-            // Aportes em objetivos saem do saldo da conta de origem (retiradas devolvem: valor negativo)
-            goalContributions
-                .filter((c) => c.accountId === account.id)
-                .forEach((c) => { currentBalance -= c.amount; });
-            account.currentBalance = currentBalance;
+        if (account.type !== 'cartao_credito') balances.set(account.id, toCents(account.initialBalance || 0));
+    });
+    const add = (accountId, cents) => {
+        if (balances.has(accountId)) balances.set(accountId, balances.get(accountId) + cents);
+    };
+
+    userTransactions.forEach((t) => {
+        if (t.isPaid === false) return;
+        const cents = toCents(t.amount);
+        if (t.type === 'receita') add(t.accountId, cents);
+        else if (t.type === 'despesa') add(t.accountId, -cents);
+        else if (t.type === 'transferencia' && t.toAccountId && balances.has(t.accountId) && balances.has(t.toAccountId)) {   // só vale com as duas pontas existentes: nunca "some" dinheiro
+            add(t.accountId, -cents);
+            add(t.toAccountId, cents);
         }
+    });
+    cardPayments.forEach((p) => add(p.fromAccountId, -toCents(p.amount)));
+    goalContributions.forEach((c) => add(c.accountId, -toCents(c.amount)));
+
+    userAccounts.forEach((account) => {
+        account.currentBalance = balances.has(account.id) ? fromCents(balances.get(account.id)) : 0;
     });
     return userAccounts;
 }

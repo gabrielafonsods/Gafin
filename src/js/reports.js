@@ -1,8 +1,24 @@
     // js/reports.js
-    import { formatCurrency } from './utils.js';
+    import { formatCurrency, formatPercent } from './utils.js';
+    import { sumMoney, addMoney } from './money.js';
+    import { buildPayableItems, projectBalances } from './payables-logic.js';
 
     let reportsChart = null;
     let cashflowProjectionChart = null;
+    let lastReportData = null;     // dados mais recentes (os seletores de período re-renderizam com eles)
+    let periodControlsBound = false;
+
+    /** Liga uma única vez os seletores de período (antes eles não faziam nada ao mudar). */
+    function bindPeriodControls(periodFilter) {
+        if (periodControlsBound) return;
+        periodControlsBound = true;
+        periodFilter.addEventListener('change', () => {
+            if (lastReportData) loadReportsData(lastReportData.userTransactions, lastReportData.userAccounts, lastReportData.userCurrency, lastReportData.userCardPayments);
+        });
+        document.getElementById('cashflow-projection-period')?.addEventListener('change', () => {
+            if (lastReportData) renderCashflowProjection(lastReportData.userTransactions, lastReportData.userAccounts, lastReportData.userCurrency, lastReportData.userCardPayments);
+        });
+    }
 
     /**
      * Carrega e exibe os dados da página de relatórios.
@@ -10,9 +26,12 @@
      * @param {Array} userAccounts As contas do usuário.
      * @param {string} userCurrency A moeda do usuário.
      */
-    export function loadReportsData(userTransactions, userAccounts, userCurrency) {
+    export function loadReportsData(userTransactions, userAccounts, userCurrency, userCardPayments = []) {
         const periodFilter = document.getElementById('period-filter');
         if (!periodFilter) return;
+
+        lastReportData = { userTransactions, userAccounts, userCurrency, userCardPayments };
+        bindPeriodControls(periodFilter);
 
         const selectedPeriod = periodFilter.value;
         const filteredTransactions = filterTransactionsByPeriod(selectedPeriod, userTransactions);
@@ -25,7 +44,7 @@
             renderSummaryTable(expensesByCategory, userCurrency);
         }
         
-        renderCashflowProjection(userTransactions, userAccounts, userCurrency);
+        renderCashflowProjection(userTransactions, userAccounts, userCurrency, userCardPayments);
     }
 
     function filterTransactionsByPeriod(period, userTransactions) {
@@ -56,7 +75,7 @@
         
         return userTransactions.filter(t => {
             const transactionDate = t.date.toDate();
-            return t.type === 'despesa' && transactionDate >= startDate && transactionDate <= endDate;
+            return t.type === 'despesa' && !t.fromTransfer && transactionDate >= startDate && transactionDate <= endDate;
         });
     }
 
@@ -65,7 +84,7 @@
         transactions.forEach(t => {
             const category = t.category || 'Sem Categoria';
             if (!categories[category]) categories[category] = 0;
-            categories[category] += t.amount;
+            categories[category] = addMoney(categories[category], t.amount);
         });
         return categories;
     }
@@ -99,9 +118,9 @@
                     tooltip: {
                         callbacks: {
                             label: function(context) {
-                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                                const percentage = ((context.parsed / total) * 100).toFixed(1);
-                                return `${context.label}: ${formatCurrency(context.parsed, userCurrency)} (${percentage}%)`;
+                                const total = sumMoney(context.dataset.data);
+                                const percentage = formatPercent((context.parsed / total) * 100);
+                                return `${context.label}: ${formatCurrency(context.parsed, userCurrency)} (${percentage})`;
                             }
                         }
                     }
@@ -114,17 +133,17 @@
         const summaryTableBody = document.querySelector('#summary-table tbody');
         if (!summaryTableBody) return;
 
-        const total = Object.values(expensesByCategory).reduce((sum, value) => sum + value, 0);
+        const total = sumMoney(Object.values(expensesByCategory));
         const sortedCategories = Object.entries(expensesByCategory).sort(([,a], [,b]) => b - a);
         
         summaryTableBody.innerHTML = '';
         sortedCategories.forEach(([category, amount]) => {
-            const percentage = ((amount / total) * 100).toFixed(1);
+            const percentage = formatPercent((amount / total) * 100);
             const row = document.createElement('tr');
             row.innerHTML = `
                 <td class="summary-category">${category}</td>
                 <td class="summary-amount">${formatCurrency(amount, userCurrency)}</td>
-                <td class="summary-percentage">${percentage}%</td>
+                <td class="summary-percentage">${percentage}</td>
             `;
             summaryTableBody.appendChild(row);
         });
@@ -138,12 +157,12 @@
         if (summaryContainer) summaryContainer.innerHTML = '<p class="empty-state">Sem dados para exibir.</p>';
     }
 
-    function renderCashflowProjection(userTransactions, userAccounts, userCurrency) {
+    function renderCashflowProjection(userTransactions, userAccounts, userCurrency, userCardPayments = []) {
         const cashflowProjectionChartCanvas = document.getElementById('cashflow-projection-chart');
         const cashflowProjectionPeriod = document.getElementById('cashflow-projection-period');
         if (!cashflowProjectionChartCanvas || !cashflowProjectionPeriod) return;
 
-        const saldoAtual = userAccounts.filter(acc => acc.type !== 'cartao_credito').reduce((sum, acc) => sum + (acc.currentBalance || 0), 0);
+        const saldoAtual = sumMoney(userAccounts.filter(acc => acc.type !== 'cartao_credito').map(acc => acc.currentBalance || 0));
         const dias = parseInt(cashflowProjectionPeriod.value, 10);
         const hoje = new Date();
         hoje.setHours(0, 0, 0, 0);
@@ -154,14 +173,9 @@
             return d;
         });
 
-        const saldos = [saldoAtual];
-        for (let i = 0; i < dias; i++) {
-            const dataRef = datas[i];
-            const receitas = userTransactions.filter(t => t.isPaid === false && t.type === 'receita' && t.date.toDate().toDateString() === dataRef.toDateString()).reduce((sum, t) => sum + t.amount, 0);
-            const despesas = userTransactions.filter(t => t.isPaid === false && t.type === 'despesa' && t.date.toDate().toDateString() === dataRef.toDateString()).reduce((sum, t) => sum + t.amount, 0);
-            saldos.push(saldos[i] + receitas - despesas);
-        }
-        saldos.shift();
+        // Pendências: contas a pagar/receber, vencidas e não pagas, e faturas de cartão
+        const pendencias = buildPayableItems({ transactions: userTransactions, accounts: userAccounts, cardPayments: userCardPayments });
+        const saldos = projectBalances({ startBalance: saldoAtual, items: pendencias, days: dias });
 
         const labels = datas.map(d => d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }));
 

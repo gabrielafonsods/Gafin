@@ -1,5 +1,6 @@
 // js/dashboard.js
 import { formatCurrency } from './utils.js';
+import { sumMoney, addMoney, round2 } from './money.js';
 import { payableInvoices } from './cards-logic.js';
 import { currentMonthKey } from './db/timestamp.js';
 
@@ -23,9 +24,9 @@ export function loadDashboardData(userAccounts, userTransactions, userBudgets, u
     if (!totalBalanceEl || !monthlyIncomeEl || !monthlyExpensesEl || !monthlySavingsEl || !recentTransactionsList) return;
 
     // Calcula saldo total
-    const totalBalance = userAccounts
+    const totalBalance = sumMoney(userAccounts
         .filter(acc => acc.type !== 'cartao_credito')
-        .reduce((sum, acc) => sum + (acc.currentBalance || 0), 0);
+        .map(acc => acc.currentBalance || 0));
     totalBalanceEl.textContent = formatCurrency(totalBalance, userCurrency);
 
     // Calcula dados do mês atual
@@ -35,15 +36,15 @@ export function loadDashboardData(userAccounts, userTransactions, userBudgets, u
     userTransactions.forEach(t => {
         const transactionDate = t.date.toDate();
         const transactionMonthKey = `${transactionDate.getFullYear()}-${String(transactionDate.getMonth() + 1).padStart(2, '0')}`;
-        if (transactionMonthKey === currentMonthKey) {
-            if (t.type === 'receita') monthlyIncome += t.amount;
-            else if (t.type === 'despesa') monthlyExpenses += t.amount;
+        if (transactionMonthKey === currentMonthKey && !t.fromTransfer) {   // transferência (ou o que sobrou dela) não é renda nem gasto
+            if (t.type === 'receita') monthlyIncome = addMoney(monthlyIncome, t.amount);
+            else if (t.type === 'despesa') monthlyExpenses = addMoney(monthlyExpenses, t.amount);
         }
     });
 
     monthlyIncomeEl.textContent = formatCurrency(monthlyIncome, userCurrency);
     monthlyExpensesEl.textContent = formatCurrency(monthlyExpenses, userCurrency);
-    monthlySavingsEl.textContent = formatCurrency(monthlyIncome - monthlyExpenses, userCurrency);
+    monthlySavingsEl.textContent = formatCurrency(round2(monthlyIncome - monthlyExpenses), userCurrency);
 
     // Exibe transações recentes
     recentTransactionsList.innerHTML = '';
@@ -53,8 +54,9 @@ export function loadDashboardData(userAccounts, userTransactions, userBudgets, u
         
     sortedTransactions.forEach(t => {
         const li = document.createElement('li');
-        const iconClass = t.type === 'receita' ? 'fa-arrow-up' : 'fa-arrow-down';
-        const iconColor = t.type === 'receita' ? 'var(--secondary-color)' : 'var(--danger-color)';
+        const isTransfer = t.type === 'transferencia';
+        const iconClass = isTransfer ? 'fa-right-left' : t.type === 'receita' ? 'fa-arrow-up' : 'fa-arrow-down';
+        const iconColor = isTransfer ? 'var(--text-light)' : t.type === 'receita' ? 'var(--secondary-color)' : 'var(--danger-color)';
         li.innerHTML = `<span><i class="fas ${iconClass}" style="color: ${iconColor};"></i> ${t.description}</span><strong>${formatCurrency(t.amount, userCurrency)}</strong>`;
         recentTransactionsList.appendChild(li);
     });
@@ -95,8 +97,8 @@ export function loadDashboardData(userAccounts, userTransactions, userBudgets, u
         if (!monthlyData[monthKey]) {
             monthlyData[monthKey] = { income: 0, expense: 0 };
         }
-        if (t.type === 'receita') monthlyData[monthKey].income += (t.amount || 0);
-        else if (t.type === 'despesa') monthlyData[monthKey].expense += (t.amount || 0);
+        if (t.type === 'receita') monthlyData[monthKey].income = addMoney(monthlyData[monthKey].income, t.amount || 0);
+        else if (t.type === 'despesa') monthlyData[monthKey].expense = addMoney(monthlyData[monthKey].expense, t.amount || 0);
     });
 
     const labels = [];
@@ -178,9 +180,9 @@ export function renderBudgetsOverview(userTransactions, userBudgets, userCurrenc
     }
 
     monthlyBudgets.slice(0, 4).forEach(budget => {
-        const spentAmount = userTransactions
+        const spentAmount = sumMoney(userTransactions
             .filter(t => t.category === budget.category && t.type === 'despesa' && currentMonthKey(t.date.toDate()) === currentMonth)
-            .reduce((sum, t) => sum + t.amount, 0);
+            .map(t => t.amount));
         const progress = Math.min((spentAmount / budget.amount) * 100, 100);
         
         const overviewItem = document.createElement('div');
