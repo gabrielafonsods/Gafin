@@ -74,30 +74,41 @@
         <div id="main-content" class="main-content hidden">
             <!-- Menu Lateral -->
             <div id="sidebar-overlay" class="sidebar-overlay hidden"></div>
-            <nav class="sidebar">
+            <nav class="sidebar" aria-label="Menu principal">
                 <div class="sidebar-header">
                     <h2 class="sidebar-title">Gafin</h2>
                 </div>
-                <ul class="sidebar-menu">
-                    <li><a href="#" class="nav-link active" data-page="dashboard"><i class="fas fa-chart-pie"></i>
-                            Dashboard</a></li>
-                    <li><a href="#" class="nav-link" data-page="transactions"><i class="fas fa-exchange-alt"></i>
-                            Transações</a></li>
-                    <li><a href="#" class="nav-link" data-page="accounts"><i class="fas fa-wallet"></i> Contas</a></li>
-                    <li><a href="#" class="nav-link" data-page="cards"><i class="fas fa-credit-card"></i> Cartões</a>
-                    </li>
-                    <li><a href="#" class="nav-link" data-page="budgets"><i class="fas fa-bullseye"></i> Orçamentos</a>
-                    </li>
-                    <li><a href="#" class="nav-link" data-page="categories"><i class="fas fa-tags"></i> Categorias</a></li>
-                    <li><a href="#" class="nav-link" data-page="goals"><i class="fas fa-flag-checkered"></i>
-                            Objetivos</a></li>
-                    <li><a href="#" class="nav-link" data-page="reports"><i class="fas fa-chart-bar"></i> Relatórios</a>
-                    </li>
-                    <li><a href="#" class="nav-link" data-page="tools"><i class="fas fa-tools"></i> Ferramentas</a></li>
-                    <li><a href="#" class="nav-link" data-page="profile"><i class="fas fa-user-cog"></i> Perfil</a></li>
-                    <li><a href="#" class="nav-link" data-page="payables"><i class="fas fa-calendar-alt"></i> Contas a
-                            Pagar</a></li>
-                </ul>
+                <div class="sidebar-menu">
+                    <ul class="menu-group">
+                        <li><a href="#" class="nav-link active" data-page="dashboard"><i class="fas fa-chart-pie"></i> Dashboard</a></li>
+                    </ul>
+
+                    <p class="menu-group-title" id="menu-grp-moves">Movimentações</p>
+                    <ul class="menu-group" aria-labelledby="menu-grp-moves">
+                        <li><a href="#" class="nav-link" data-page="transactions"><i class="fas fa-exchange-alt"></i> Transações</a></li>
+                        <li><a href="#" class="nav-link" data-page="payables"><i class="fas fa-calendar-alt"></i> Contas a Pagar</a></li>
+                        <li><a href="#" class="nav-link" data-page="accounts"><i class="fas fa-wallet"></i> Contas</a></li>
+                        <li><a href="#" class="nav-link" data-page="cards"><i class="fas fa-credit-card"></i> Cartões</a></li>
+                    </ul>
+
+                    <p class="menu-group-title" id="menu-grp-plan">Planejamento</p>
+                    <ul class="menu-group" aria-labelledby="menu-grp-plan">
+                        <li><a href="#" class="nav-link" data-page="budgets"><i class="fas fa-bullseye"></i> Orçamentos</a></li>
+                        <li><a href="#" class="nav-link" data-page="goals"><i class="fas fa-flag-checkered"></i> Objetivos</a></li>
+                    </ul>
+
+                    <p class="menu-group-title" id="menu-grp-analysis">Análise</p>
+                    <ul class="menu-group" aria-labelledby="menu-grp-analysis">
+                        <li><a href="#" class="nav-link" data-page="reports"><i class="fas fa-chart-bar"></i> Relatórios</a></li>
+                        <li><a href="#" class="nav-link" data-page="tools"><i class="fas fa-tools"></i> Ferramentas</a></li>
+                    </ul>
+
+                    <p class="menu-group-title" id="menu-grp-settings">Ajustes</p>
+                    <ul class="menu-group" aria-labelledby="menu-grp-settings">
+                        <li><a href="#" class="nav-link" data-page="categories"><i class="fas fa-tags"></i> Categorias</a></li>
+                        <li><a href="#" class="nav-link" data-page="profile"><i class="fas fa-user-cog"></i> Perfil</a></li>
+                    </ul>
+                </div>
                 <div class="sidebar-footer">
                     <div id="user-info" class="user-info">
                         <div class="user-photo">
