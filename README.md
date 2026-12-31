@@ -47,6 +47,14 @@ Testar no PC: `npm run dev` → http://localhost:8080 (refaz o build ao salvar a
 - **Conta pendente** (a pagar/receber) só mexe no saldo quando é paga; faturas de cartão e aportes em objetivos também saem do saldo da conta de origem.
 - **Projeção de caixa** (Relatórios) usa as mesmas pendências: contas vencidas entram no 1º dia, faturas do cartão entram no vencimento.
 
+## iPhone e telas pequenas
+
+- `src/css/mobile.css` (carregado por último) concentra os ajustes de celular: cabeçalho fixo no topo com ☰ + título + sino, dashboard em grade compacta, **lançamentos em formato de cartão** (valor sempre visível), alvos de toque de 40 a 44 px, folhas de formulário com margem para a barra do iPhone e espaço no fim da página para o botão **+** não cobrir o último item.
+- Botões, campos e gráficos usam a mesma fonte do app (Poppins); o Chart.js carrega com `defer` e as fontes principais são pré-carregadas.
+- Lista de transações desenha **50 por vez** ("Mostrar mais"), e as linhas fora da tela não são pintadas (`content-visibility`), o que mantém a tela leve com milhares de lançamentos.
+- **Exportar CSV** (Transações): padrão brasileiro (`;`, vírgula decimal, UTF-8 com BOM), despesa negativa, proteção contra fórmula em texto; no iPhone abre a folha de compartilhamento.
+- Para auditar: abra o app com largura de 390 px e confira rolagem lateral, textos < 12 px e botões < 40 px.
+
 ## Garantias para os dados
 
 - O banco se chama `gafin` e esse nome nunca muda.
@@ -107,6 +115,7 @@ src/js/categories-logic.js     regras de categorias (puras)
 src/js/categories.js           tela de categorias + campos de categoria dos formulários
 src/js/money.js                dinheiro em centavos, formatação e leitura de texto (puras)
 src/js/money-input.js          máscara dos campos de valor
+src/css/mobile.css             ajustes de iPhone / telas pequenas (carregado por último)
 src/js/pwa/                    registro do SW + aviso de atualização
 src/js/*.js                    telas do app (do projeto original)
 src/vendor/                    Chart.js, Font Awesome e Poppins locais (offline)

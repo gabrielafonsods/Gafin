@@ -103,26 +103,7 @@
         padding: 0.5rem;
         font-size: 0.9rem;
     }
-    .menu-toggle-btn {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        position: fixed;
-        top: 1rem;
-        left: 1rem;
-        z-index: 3001;
-        background-color: var(--bg-light);
-        border: 1px solid var(--border-color);
-        border-radius: 8px;
-        width: 40px;
-        height: 40px;
-        font-size: 1.2rem;
-        cursor: pointer;
-        transition: background-color 0.3s ease;
-    }
-    .menu-toggle-btn:hover {
-        background-color: var(--border-color);
-    }
+    /* O botão do menu agora fica DENTRO do cabeçalho (estilo em mobile.css) */
 }
 
  @media (min-width: 769px) {

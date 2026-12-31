@@ -14,6 +14,8 @@
     <link rel="icon" type="image/png" href="assets/icons/icon-192.png">
 
     <!-- Fontes e ícones hospedados localmente (funcionam offline) -->
+    <link rel="preload" href="vendor/fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="vendor/fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="css/fonts.css">
     <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
 
@@ -36,9 +38,10 @@
     <link rel="stylesheet" href="css/responsive.css">
     <link rel="stylesheet" href="css/mascots.css">
     <link rel="stylesheet" href="css/pwa.css">
+    <link rel="stylesheet" href="css/mobile.css">
 
     <!-- Gráficos -->
-    <script src="vendor/chartjs/chart.umd.js"></script>
+    <script src="vendor/chartjs/chart.umd.js" defer></script>
 </head>
 
 <body>
@@ -77,6 +80,7 @@
             <nav class="sidebar" aria-label="Menu principal">
                 <div class="sidebar-header">
                     <h2 class="sidebar-title">Gafin</h2>
+                    <button id="sidebar-close-btn" class="sidebar-close-btn" type="button" aria-label="Fechar menu"><i class="fas fa-times"></i></button>
                 </div>
                 <div class="sidebar-menu">
                     <ul class="menu-group">
@@ -123,7 +127,6 @@
 
             <!-- Área de Conteúdo da Página -->
             <main class="page-content">
-                <button id="menu-toggle-btn" class="menu-toggle-btn"><i class="fas fa-bars"></i></button>
                 <button id="quick-add-transaction-btn" class="fab">
                     <i class="fas fa-plus"></i>
                 </button>
@@ -131,6 +134,7 @@
                 <!-- Header Mobile-Friendly -->
                 <header class="app-header">
                     <div class="header-left">
+                        <button id="menu-toggle-btn" class="menu-toggle-btn" type="button" aria-label="Abrir menu" aria-expanded="false"><i class="fas fa-bars"></i></button>
                         <img src="./assets/logo.png" alt="Gafin" class="header-logo">
                         <span id="current-page-title">Dashboard</span>
                     </div>
@@ -220,10 +224,7 @@
                         <button id="add-transaction-btn" class="btn-primary"><i class="fas fa-plus"></i> Nova
                             Transação</button>
                         <div class="export-buttons">
-                            <button id="export-excel-btn" class="btn-secondary"><i class="fas fa-file-excel"></i>
-                                Exportar para Excel (.xlsx)</button>
-                            <button id="export-pdf-btn" class="btn-secondary"><i class="fas fa-file-pdf"></i> Exportar
-                                para PDF</button>
+                            <button id="export-excel-btn" class="btn-secondary" type="button"><i class="fas fa-file-csv"></i> Exportar CSV</button>
                         </div>
                     </div>
                     <div class="table-container">

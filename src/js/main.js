@@ -35,7 +35,11 @@ function replaceContents(target, items) {
 }
 
 // --- Ponto de Entrada ---
-document.addEventListener('DOMContentLoaded', start);
+document.addEventListener('DOMContentLoaded', () => {
+    // Gráficos com a mesma fonte do resto do app (o padrão do Chart.js é Helvetica)
+    if (window.Chart) Chart.defaults.font.family = "'Poppins', sans-serif";
+    start();
+});
 
 async function start() {
     try {

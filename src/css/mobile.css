@@ -1,0 +1,237 @@
+/* =============================================================================
+ * Ajustes para iPhone / telas pequenas
+ * Carregado por último: reorganiza o cabeçalho, o dashboard, a lista de transações
+ * e os tamanhos de toque. Regras fora do @media valem em qualquer tela.
+ * ========================================================================== */
+
+/* ---- Valem em qualquer tela --------------------------------------------- */
+
+/* Botões e campos herdam a fonte do app (antes caíam em Arial/Helvetica) */
+button, input, select, textarea { font-family: inherit; }
+
+/* Sem espera de 300 ms nem zoom por toque duplo nos controles */
+a, button, select, input, label, [role="tab"], .nav-link { touch-action: manipulation; }
+
+/* Ícones dos cartões do dashboard com tamanho fixo (antes a largura variava com o desenho do ícone
+   e o texto de cada cartão ficava em uma posição diferente) */
+.card-icon {
+    flex: 0 0 56px;
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+}
+
+.chip { font-size: 0.75rem; }                      /* nada menor que 12px */
+.sidebar-close-btn { display: none; }              /* o X do menu só existe no celular */
+#transactions-table td.col-meta { display: none; } /* linha de detalhes: só no celular */
+#transactions-table td.col-status.status-pendente { color: var(--warning-color); font-weight: 500; }
+#transactions-table td.col-status.status-concluida { color: var(--info-color); font-weight: 500; }
+.tx-more { display: block; width: 100%; margin: 0.75rem 0 1.5rem; }
+
+@media (prefers-reduced-motion: reduce) {
+    .page { animation: none; }
+}
+
+/* ---- Computador: números que cabem no cartão -------------------------------- */
+@media (min-width: 769px) {
+    .summary-cards .card { min-width: 0; padding: 1.25rem; gap: 1rem; }
+    .summary-cards .card-content { min-width: 0; }
+    .summary-cards .card-content p { font-size: clamp(1.2rem, 1.9vw, 1.8rem); overflow-wrap: anywhere; }
+    .summary-cards .card:nth-child(5) { grid-column: 1 / -1; }   /* "Próximos Vencimentos" ocupa a linha inteira */
+}
+
+/* Computador com a janela mais estreita (menu lateral ocupa espaço): ícone em cima, texto embaixo, como no celular */
+@media (min-width: 769px) and (max-width: 1399px) {
+    .summary-cards .card:not(:nth-child(5)) { flex-direction: column; align-items: flex-start; gap: 0.6rem; }
+    .summary-cards .card:not(:nth-child(5)) .card-icon { flex-basis: 44px; width: 44px; height: 44px; font-size: 1.2rem; }
+    .summary-cards .card:not(:nth-child(5)) .card-content p { font-size: clamp(1.2rem, 1.7vw, 1.6rem); }
+}
+
+/* ---- Celular ------------------------------------------------------------- */
+@media (max-width: 768px) {
+    :root { --page-pad: 0.75rem; }
+
+    /* Área de conteúdo: menos margem, espaço no fim para o botão "+" não cobrir o último item,
+       e respeito à barra do iPhone (home indicator) */
+    .main-content { min-height: 100vh; min-height: 100dvh; }
+    .page-content {
+        padding: var(--page-pad) var(--page-pad) calc(6rem + env(safe-area-inset-bottom));
+        padding-left: max(var(--page-pad), env(safe-area-inset-left));
+        padding-right: max(var(--page-pad), env(safe-area-inset-right));
+        overflow: visible;                     /* necessário para o cabeçalho "grudar" no topo */
+    }
+
+    /* Cabeçalho: barra fixa no topo com ☰ + título + sino (o logo some, o ☰ ocupa o lugar) */
+    .app-header {
+        position: sticky;
+        top: 0;
+        z-index: 90;
+        margin: calc(var(--page-pad) * -1) calc(var(--page-pad) * -1) 1rem;
+        padding: 0.55rem var(--page-pad);
+        padding-left: max(var(--page-pad), env(safe-area-inset-left));
+        padding-right: max(var(--page-pad), env(safe-area-inset-right));
+        border-radius: 0 0 16px 16px;
+        box-shadow: 0 6px 16px rgba(124, 58, 237, 0.28);
+    }
+    .header-logo { display: none; }
+    .header-left { gap: 0.6rem; min-width: 0; }
+    #current-page-title { font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .menu-toggle-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        width: 44px;
+        height: 44px;
+        background: rgba(255, 255, 255, 0.2);
+        border: none;
+        border-radius: 12px;
+        color: #fff;
+        font-size: 1.15rem;
+        cursor: pointer;
+    }
+    .menu-toggle-btn:active { background: rgba(255, 255, 255, 0.32); }
+    .header-btn { width: 44px; height: 44px; }
+
+    /* Menu lateral: largura que deixa ver a tela atrás e botão X para fechar */
+    .sidebar { width: min(84vw, 320px); }
+    .sidebar-header { position: relative; display: flex; align-items: center; min-height: 56px; margin-bottom: 0.5rem; padding-right: 3.5rem; }
+    .menu-group-title { margin: 0.9rem 0 0.3rem; }
+    .sidebar-menu li a { padding: 0.55rem 1rem; margin-bottom: 0.15rem; }
+    .sidebar-close-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: absolute;
+        top: 50%;
+        right: 0;
+        transform: translateY(-50%);
+        width: 44px;
+        height: 44px;
+        border: none;
+        border-radius: 12px;
+        background: var(--bg-color);
+        color: var(--text-light);
+        font-size: 1.1rem;
+        cursor: pointer;
+    }
+    .user-info { display: flex; align-items: center; gap: 0.75rem; text-align: left; padding: 0.25rem 0.5rem; }
+
+    /* Títulos de página */
+    .page > h2, .page-header h1 { font-size: 1.35rem; margin-bottom: 0.75rem; }
+
+    /* Dashboard: grade compacta (Saldo ocupa a linha toda; Receitas e Despesas lado a lado) */
+    .summary-cards { grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem; }
+    .summary-cards .card {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.5rem;
+        padding: 0.9rem;
+        min-width: 0;
+    }
+    .summary-cards .card:nth-child(1),
+    .summary-cards .card:nth-child(4),
+    .summary-cards .card:nth-child(5) {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        align-items: center;
+        gap: 0.9rem;
+    }
+    .summary-cards .card { margin-bottom: 0; }
+    .summary-cards .card-icon { flex-basis: 40px; width: 40px; height: 40px; margin: 0; font-size: 1.05rem; }
+    .summary-cards .card:nth-child(1) .card-icon { flex-basis: 48px; width: 48px; height: 48px; font-size: 1.25rem; }
+    .summary-cards .card-content { min-width: 0; }
+    .summary-cards .card-content h3 { font-size: 0.8rem; }
+    .summary-cards .card-content p { font-size: clamp(1.05rem, 5.4vw, 1.4rem); overflow-wrap: anywhere; }
+    .summary-cards .card:nth-child(1) .card-content p { font-size: 1.7rem; }
+
+    /* Cartões/blocos: menos espaço interno */
+    .chart-container, .list-container, .card-large,
+    .reports-chart-container, .reports-summary, .reports-filters,
+    .profile-card, .support-card { padding: 1rem; margin-bottom: 1rem; }
+    .chart-wrapper { height: 280px; }
+    .reports-filters { flex-wrap: wrap; gap: 0.5rem 0.75rem; }
+    .profile-section h3 { font-size: 1.05rem; }
+
+    /* Resumos (Objetivos, Contas a Pagar): se sobrar um quadro sozinho, ele ocupa a linha toda */
+    .goals-summary .summary-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+    /* Objetivos: título legível; os 3 botões de ação ficam numa linha própria, à direita */
+    .goal-item-head { flex-wrap: wrap; row-gap: 0.1rem; }
+    .goal-title { flex: 1 1 0; min-width: 0; }
+    .goal-title h3 { font-size: 1rem; }
+    .goal-head-actions { flex: 0 0 100%; justify-content: flex-end; margin-top: -0.4rem; }
+
+    /* Relatórios: tabela do resumo cabe na tela */
+    .summary-table-container { overflow: visible; }
+    #summary-table th, #summary-table td { padding: 0.6rem 0.35rem; font-size: 0.85rem; }
+    #summary-table th { font-size: 0.75rem; letter-spacing: 0.3px; }
+    .goal-milestones { font-size: 0.75rem; }
+
+    /* Transações: cada lançamento vira um cartão (o VALOR deixa de ficar escondido na rolagem lateral) */
+    .table-container { background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }
+    #transactions-table, #transactions-table tbody { display: block; width: 100%; min-width: 0; }
+    #transactions-table thead { display: none; }
+    #transactions-table tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "desc amount"
+            "meta actions";
+        gap: 0.1rem 0.75rem;
+        align-items: center;
+        background: var(--bg-light);
+        border-radius: 14px;
+        box-shadow: var(--shadow);
+        padding: 0.65rem 0.75rem 0.65rem 0.9rem;
+        margin-bottom: 0.5rem;
+        content-visibility: auto;              /* listas longas: só desenha o que está na tela */
+        contain-intrinsic-size: auto 76px;
+    }
+    #transactions-table td { display: block; padding: 0; border: 0; min-width: 0; font-size: 0.85rem; }
+    #transactions-table td.col-date,
+    #transactions-table td.col-cat,
+    #transactions-table td.col-acc { display: none; }
+    #transactions-table td.col-desc { grid-area: desc; font-size: 0.95rem; font-weight: 600; overflow-wrap: anywhere; }
+    #transactions-table td.col-amount { grid-area: amount; text-align: right; font-size: 1rem; white-space: nowrap; }
+    #transactions-table td.col-meta { display: block; grid-area: meta; color: var(--text-light); font-size: 0.8rem; overflow-wrap: anywhere; }
+    #transactions-table td.col-status { display: none; }   /* "Pago" é o normal; só "Pendente" aparece (na linha de detalhes) */
+    #transactions-table td.col-actions { grid-area: actions; display: flex; gap: 0.15rem; justify-content: flex-end; }
+    .meta-pending { color: var(--warning-color); font-weight: 600; }
+
+    /* Barra de ações: "Nova Transação" e "Exportar CSV" lado a lado */
+    #transactions-page .actions-bar { display: flex; flex-direction: row; gap: 0.5rem; align-items: stretch; flex-wrap: nowrap; }
+    #transactions-page .actions-bar > .btn-primary { flex: 1 1 auto; margin: 0; }
+    #transactions-page .export-buttons { flex: 0 0 auto; display: flex; margin: 0; }
+    #transactions-page .export-buttons .btn-secondary { margin: 0; white-space: nowrap; }
+
+    /* Botões do Perfil (atualizar, reparar, backup): largura total, empilhados */
+    .app-info-row { flex-direction: column; align-items: stretch; }
+    .app-info-row .btn-secondary { width: 100%; justify-content: center; }
+
+    /* Alvos de toque confortáveis (mínimo recomendado pela Apple: 44 pt) */
+    .btn-action { min-width: 40px; min-height: 40px; }
+    .pay-tab { min-height: 40px; }
+    .category-chip { min-height: 40px; padding-left: 0.9rem; padding-right: 0.9rem; }
+    .btn-primary, .btn-secondary { min-height: 44px; }
+    select,
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]) { min-height: 44px; }
+
+    /* Formulários em "folha" na parte de baixo */
+    .modal-content {
+        max-height: calc(100vh - 1rem);
+        max-height: calc(100dvh - 1rem);
+        padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+    .modal-close-btn { top: 0.5rem; right: 0.5rem; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
+
+    .fab { bottom: calc(1rem + env(safe-area-inset-bottom)); right: 1rem; }
+    body.menu-open .fab { display: none; }
+}

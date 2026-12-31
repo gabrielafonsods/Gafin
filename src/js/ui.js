@@ -217,6 +217,19 @@ function setupMobileMenu() {
         // Clicar no overlay sempre fecha o menu.
         sidebarOverlay.addEventListener('click', closeMenu);
     }
+
+    // Botão "X" dentro do menu (celular)
+    document.getElementById('sidebar-close-btn')?.addEventListener('click', closeMenu);
+
+    // Mantém o estado "aberto/fechado" acessível, qualquer que seja o jeito de abrir/fechar o menu
+    if (sidebar && menuToggle) {
+        const sync = () => {
+            const open = sidebar.classList.contains('open');
+            menuToggle.setAttribute('aria-expanded', String(open));
+            document.body.classList.toggle('menu-open', open);   // esconde o botão "+" enquanto o menu está aberto
+        };
+        new MutationObserver(sync).observe(sidebar, { attributes: true, attributeFilter: ['class'] });
+    }
 }
 
 /**

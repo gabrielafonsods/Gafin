@@ -27,8 +27,7 @@ export function initTransactions(user, accounts, transactions, onUpdate) {
     document.getElementById('add-account-btn')?.addEventListener('click', openNewAccountModal);
     document.getElementById('account-form')?.addEventListener('submit', handleAccountFormSubmit);
     document.getElementById('accounts-list')?.addEventListener('click', handleAccountActions);
-    document.getElementById('export-excel-btn')?.addEventListener('click', exportToExcel);
-    document.getElementById('export-pdf-btn')?.addEventListener('click', exportToPDF);
+    document.getElementById('export-excel-btn')?.addEventListener('click', exportToCSV);
     document.querySelector('#transactions-table tbody')?.addEventListener('click', handleTransactionActions);
     document.getElementById('transaction-type-selector')?.addEventListener('click', handleTypeSelector);
     document.getElementById('category-chips')?.addEventListener('click', handleCategoryChipClick);
@@ -89,12 +88,17 @@ async function handleSaveAndNew(e) {
 }
 
 // --- LÓGICA DE TRANSAÇÕES ---
+const TX_PAGE_SIZE = 50;       // quantas linhas desenhar de cada vez (lista longa fica leve no iPhone)
+let txVisibleCount = TX_PAGE_SIZE;
+
 export function loadTransactionsData(transactions, accounts, currency) {
     currentCurrency = currency || 'BRL';
     const tbody = document.querySelector('#transactions-table tbody');
     if (!tbody) return;
     tbody.innerHTML = '';
-    [...transactions].sort((a, b) => b.date.seconds - a.date.seconds).forEach(t => {
+    const sorted = [...transactions].sort((a, b) => b.date.seconds - a.date.seconds);
+    const fragment = document.createDocumentFragment();
+    sorted.slice(0, txVisibleCount).forEach(t => {
         const account = accounts.find(acc => acc.id === t.accountId);
         const isTransfer = t.type === 'transferencia';
         const destination = isTransfer && t.toAccountId ? accounts.find(acc => acc.id === t.toAccountId) : null;
@@ -102,20 +106,41 @@ export function loadTransactionsData(transactions, accounts, currency) {
         if (isTransfer && destination) accountCell = `${esc(account?.name || 'N/A')} → ${esc(destination.name)}`;
         else if (isTransfer) accountCell += '<span class="transfer-incomplete">sem conta de destino: edite para completar</span>';
         const status = isTransfer ? 'Concluída' : (t.isPaid ? 'Pago' : 'Pendente');
+        const statusClass = isTransfer ? 'status-concluida' : (t.isPaid ? 'status-pago' : 'status-pendente');
+        const dateText = t.date.toDate().toLocaleDateString('pt-BR');
         const tr = document.createElement('tr');
+        // No celular a linha vira um "cartão": descrição + valor, uma linha de detalhes (col-meta) e status + ações.
+        // No computador as colunas normais aparecem e col-meta fica escondida (mobile.css / dashboard.css).
         tr.innerHTML = `
-            <td>${t.date.toDate().toLocaleDateString('pt-BR')}</td>
-            <td>${esc(t.description)}</td>
-            <td>${esc(t.category)}</td>
-            <td>${accountCell}</td>
-            <td class="${t.type}">${formatCurrency(t.amount, currency)}</td>
-            <td>${status}</td>
-            <td class="transaction-actions">
-                <button class="btn-action btn-edit" data-id="${t.id}" title="Editar"><i class="fas fa-pencil-alt"></i></button>
-                <button class="btn-action btn-delete" data-id="${t.id}" title="Excluir"><i class="fas fa-trash-alt"></i></button>
-            </td>`;
-        tbody.appendChild(tr);
+            <td class="col-date">${dateText}</td>
+            <td class="col-desc">${esc(t.description)}</td>
+            <td class="col-cat">${esc(t.category)}</td>
+            <td class="col-acc">${accountCell}</td>
+            <td class="col-amount ${t.type}">${formatCurrency(t.amount, currency)}</td>
+            <td class="col-status ${statusClass}">${status}</td>
+            <td class="col-actions transaction-actions">
+                <button class="btn-action btn-edit" data-id="${t.id}" title="Editar" aria-label="Editar"><i class="fas fa-pencil-alt"></i></button>
+                <button class="btn-action btn-delete" data-id="${t.id}" title="Excluir" aria-label="Excluir"><i class="fas fa-trash-alt"></i></button>
+            </td>
+            <td class="col-meta">${dateText} · ${esc(t.category)} · ${accountCell}${!isTransfer && !t.isPaid ? ' · <span class="meta-pending">Pendente</span>' : ''}</td>`;
+        fragment.appendChild(tr);
     });
+    tbody.appendChild(fragment);
+
+    // "Mostrar mais" quando há mais lançamentos do que o desenhado
+    const container = tbody.closest('.table-container');
+    container?.parentElement?.querySelector('.tx-more')?.remove();
+    if (sorted.length > txVisibleCount) {
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'btn-secondary tx-more';
+        more.textContent = `Mostrar mais (${sorted.length - txVisibleCount} restantes)`;
+        more.addEventListener('click', () => {
+            txVisibleCount += TX_PAGE_SIZE;
+            loadTransactionsData(transactions, accounts, currency);
+        });
+        container.insertAdjacentElement('afterend', more);
+    }
 }
 
 function openNewTransactionModal() {
@@ -425,11 +450,54 @@ function populateAccountOptions(selectElement, { includeCards = true, exclude = 
 }
 
 
-function exportToExcel() {
-    console.log('Export to Excel not implemented yet.');
+/** Campo de CSV: aspas quando preciso e proteção contra "injeção de fórmula" (=, +, -, @ no começo). */
+function csvField(value, isText = true) {
+    let text = String(value ?? '');
+    if (isText && /^[=+\-@]/.test(text)) text = `'${text}`;   // só em texto: o valor (-11,29) precisa continuar sendo número
+    return /[;"\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-function exportToPDF() {
-    console.log('Export to PDF not implemented yet.');
+/**
+ * Exporta TODOS os lançamentos em CSV no padrão brasileiro (";" e vírgula decimal, UTF-8 com BOM):
+ * abre direto no Excel, Numbers e Planilhas. No iPhone usa a folha de compartilhamento.
+ * Despesa sai negativa; transferência mostra "Origem → Destino".
+ */
+async function exportToCSV() {
+    const accountName = (id) => userAccounts.find(a => a.id === id)?.name || '';
+    const header = ['Data', 'Descrição', 'Categoria', 'Conta', 'Tipo', 'Valor', 'Situação'];
+    const rows = [...userTransactions]
+        .sort((a, b) => a.date.seconds - b.date.seconds)
+        .map(t => {
+            const isTransfer = t.type === 'transferencia';
+            const account = isTransfer
+                ? `${accountName(t.accountId)} → ${accountName(t.toAccountId) || '(sem destino)'}`
+                : accountName(t.accountId);
+            const signed = t.type === 'despesa' ? -t.amount : t.amount;
+            const type = { despesa: 'Despesa', receita: 'Receita', transferencia: 'Transferência' }[t.type] || t.type;
+            return [
+                t.date.toDate().toLocaleDateString('pt-BR'), t.description, t.category, account, type,
+                signed.toFixed(2).replace('.', ','),
+                isTransfer ? 'Concluída' : (t.isPaid ? 'Pago' : 'Pendente'),
+            ];
+        });
+    const csv = '\uFEFF' + [header, ...rows].map(row => row.map((value, col) => csvField(value, col !== 5)).join(';')).join('\r\n');
+    const name = `gafin-transacoes-${new Date().toISOString().slice(0, 10)}.csv`;
+    const file = new File([csv], name, { type: 'text/csv;charset=utf-8' });
+
+    try {
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: 'Transações do Gafin' });
+            return;
+        }
+    } catch (error) {
+        if (error.name === 'AbortError') return;   // fechou a folha de compartilhamento
+    }
+    const url = URL.createObjectURL(file);
+    const link = Object.assign(document.createElement('a'), { href: url, download: name });
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    showToast('CSV exportado', `${rows.length} lançamentos`, 'success');
 }
 
